@@ -133,12 +133,16 @@ def _warn_no_firebase() -> None:
 
 
 async def send_push(
-    user_id: uuid.UUID | str, title: str, body: str, data: dict | None = None
+    user_id: uuid.UUID | str, title: str, body: str, data: dict | None = None,
+    *, quiet: bool = False,
 ) -> None:
     """İstifadəçinin bütün cihazlarına push (fail olsa API dayanmır).
 
     Hər göndəriş loqa yazılır (kimə, neçə cihaz, neçəsi getdi) — "bildiriş
-    niyə gəlmədi" sualına `docker compose logs worker | grep push` cavab verir."""
+    niyə gəlmədi" sualına `docker compose logs worker | grep push` cavab verir.
+    `quiet` — toplu mesajlar: hər alıcı üçün sətir yazılmır (jurnal dolmasın),
+    yekun toplu mesaj xidmətinin özündə loqlanır."""
+    info = log.debug if quiet else log.info
     apps = _init()
     if not apps:
         _warn_no_firebase()
@@ -151,13 +155,13 @@ async def send_push(
             )
             devices = [(r.fcm_token, r.platform) for r in rows if r.fcm_token]
         if not devices:
-            log.info("push → %s: cihaz tokeni yoxdur (tətbiqdə giriş edilməyib və ya "
+            info("push → %s: cihaz tokeni yoxdur (tətbiqdə giriş edilməyib və ya "
                      "bildiriş icazəsi verilməyib) — %s", user_id, (title or "")[:60])
             return
         stats: dict = {"sent": 0}
         bad = await asyncio.to_thread(
             _send_sync, devices, title, body, data or {}, apps, stats)
-        log.info("push → %s: %d cihaz, %d göndərildi%s — %s", user_id, len(devices),
+        info("push → %s: %d cihaz, %d göndərildi%s — %s", user_id, len(devices),
                  stats["sent"], f", {len(bad)} ölü token silindi" if bad else "",
                  (title or "")[:60])
         if bad:
@@ -187,5 +191,5 @@ async def send_notification_push(notif_id: str) -> bool:
         "related_id": row.related_id or "",
         "notif_id": notif_id,
         **({"link": row.link} if row.link else {}),
-    })
+    }, quiet=row.type == "broadcast")
     return True

@@ -121,6 +121,9 @@ _RPC_LABELS: dict[str, str] = {
     "admin_update_commission": "Admin: komissiya dəyişikliyi",
     "admin_live_overview": "Admin: canlı monitor",
     "admin_live_feed": "Admin: canlı axın",
+    "admin_broadcast_send": "Admin: toplu mesaj göndərildi",
+    "admin_broadcast_test": "Admin: toplu mesaj testi (özünə)",
+    "admin_broadcast_control": "Admin: toplu mesajın idarəsi",
 }
 # Yalnız oxuyan (POST ilə çağırılan) RPC-lər — uğurlu olanda yazılmır
 _RPC_READS = frozenset({
@@ -130,6 +133,7 @@ _RPC_READS = frozenset({
     "admin_companies_list", "admin_company_detail", "admin_kyc_list",
     "admin_live_overview", "admin_live_feed",     # canlı monitor (bir neçə saniyədən bir)
     "admin_pending_counts",                        # menyudakı saylar (hər 10 san.)
+    "admin_broadcast_preview", "admin_broadcast_list",   # toplu mesaj: saylar, tarixçə
     "expire_stale_offers",            # tətbiq açılanda avtomatik təmizlik
     "mark_all_notifications_read",
 })

@@ -23,6 +23,13 @@ log = logging.getLogger("ellit.whatsapp")
 # Arxa plan tapşırıqlarına güclü istinad (yoxsa GC yarımçıq dayandıra bilər)
 _tasks: set[asyncio.Task] = set()
 
+# Testlər bot əvəzinə saxta nəqliyyat qoyur (httpx.MockTransport)
+_transport: httpx.AsyncBaseTransport | None = None
+
+
+def _client(timeout: float) -> httpx.AsyncClient:
+    return httpx.AsyncClient(timeout=timeout, transport=_transport)
+
 
 def enabled() -> bool:
     return bool(settings.WHATSAPP_API_URL.strip() and settings.WHATSAPP_TOKEN.strip())
@@ -61,7 +68,7 @@ async def send_text(phone: str | None, text: str, *, timeout: float = 120.0) -> 
         return False
     url = settings.WHATSAPP_API_URL.strip().rstrip("/") + "/api/send"
     try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
+        async with _client(timeout) as client:
             r = await client.post(
                 url,
                 json={"to": to, "text": text},
@@ -97,3 +104,25 @@ def send_in_background(phone: str | None, text: str) -> bool:
     _tasks.add(task)
     task.add_done_callback(_tasks.discard)
     return True
+
+
+async def bot_call(method: str, path: str, payload: dict | None = None, *,
+                   timeout: float = 30.0) -> tuple[int, dict]:
+    """Bot API-yə sorğu (sessiya tokeni ilə). (HTTP status, JSON) qaytarır;
+    bot qoşulmayıbsa və ya şəbəkə xətasıdırsa status 0 olur."""
+    if not enabled():
+        return 0, {"error": "WhatsApp botu qoşulmayıb (WHATSAPP_API_URL / WHATSAPP_TOKEN)"}
+    url = settings.WHATSAPP_API_URL.strip().rstrip("/") + path
+    try:
+        async with _client(timeout) as client:
+            r = await client.request(
+                method, url, json=payload,
+                headers={"Authorization": f"Bearer {settings.WHATSAPP_TOKEN.strip()}"})
+    except httpx.HTTPError as e:
+        log.warning("WhatsApp botu cavab vermədi (%s %s): %s", method, path, e)
+        return 0, {"error": f"Bot cavab vermədi: {e}"}
+    try:
+        data = r.json()
+    except ValueError:
+        data = {"error": r.text[:200]}
+    return r.status_code, data if isinstance(data, dict) else {}
