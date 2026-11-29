@@ -210,7 +210,7 @@ async def main() -> None:
         print("\n── 7. FCM mesajının forması ──")
         captured: list = []
 
-        async def fake_push(user_id, title, body, data=None):
+        async def fake_push(user_id, title, body, data=None, *, quiet=False):
             captured.append((str(user_id), title, body, data))
 
         push.send_push = fake_push

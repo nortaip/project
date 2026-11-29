@@ -11,6 +11,7 @@ const Users = lazy(() => import('./Users'));
 const AuditLog = lazy(() => import('./AuditLog'));
 const ServerLogs = lazy(() => import('./ServerLogs'));
 const LiveMonitor = lazy(() => import('./LiveMonitor'));
+const BroadcastAdmin = lazy(() => import('./BroadcastAdmin'));
 const CategoriesAdmin = lazy(() => import('./CategoriesAdmin'));
 const SubcategoriesAdmin = lazy(() => import('./SubcategoriesAdmin'));
 const QuestionsAdmin = lazy(() => import('./QuestionsAdmin'));
@@ -50,6 +51,7 @@ export default function AdminPanel() {
       <Routes>
         <Route index element={<Dashboard />} />
         <Route path="live" element={<LiveMonitor />} />
+        <Route path="broadcast" element={<BroadcastAdmin />} />
         <Route path="users" element={<Users />} />
         <Route
           path="banners"
