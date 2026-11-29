@@ -28,6 +28,10 @@ interface ProviderRequest {
   company_name: string | null;
   experience_years: number | null;
   specialties: string[];
+  /** Müraciətdə yazılan "gördüyü iş haqqında" mətni */
+  about?: string | null;
+  /** Müraciətdəki əlaqə telefonu (Google/Apple ilə girənlərdə profildə olmur) */
+  phone?: string | null;
   status: 'pending' | 'approved' | 'rejected' | 'cancelled';
   admin_note: string | null;
   created_at: string;
@@ -294,7 +298,8 @@ function RequestRow({
   const experience = req.experience_years ?? (app?.experience_years || null);
   const company = req.company_name || app?.company_name || null;
   const kyc = KYC_LABEL[app?.verification_status ?? 'not_submitted'] ?? KYC_LABEL.not_submitted;
-  const phoneDigits = (app?.phone_number ?? '').replace(/\D/g, '');
+  const phone = app?.phone_number || req.phone || null;
+  const phoneDigits = (phone ?? '').replace(/\D/g, '');
   // ID → ad; veb qeydiyyatı adın özünü göndərir — olduğu kimi göstərilir
   const fields = (req.specialties ?? []).map((s) => ({
     key: s,
@@ -362,6 +367,15 @@ function RequestRow({
               )}
             </div>
 
+            {req.about?.trim() && (
+              <div className="rounded-xl border border-border bg-white p-3">
+                <p className="text-xs font-bold text-muted uppercase tracking-wide mb-1">
+                  Gördüyü iş haqqında
+                </p>
+                <p className="text-sm text-ink whitespace-pre-line leading-relaxed">{req.about.trim()}</p>
+              </div>
+            )}
+
             {req.message && (
               <blockquote className="text-sm text-ink-soft border-l-4 border-brand-200 pl-3 italic">
                 “{req.message}”
@@ -371,7 +385,7 @@ function RequestRow({
             {/* Ətraflı məlumat */}
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-2 text-sm">
               <Detail icon={<Phone size={14} />} label="Telefon">
-                {app?.phone_number ?? '—'}
+                {phone ?? '—'}
               </Detail>
               <Detail icon={<Mail size={14} />} label="E-poçt">
                 {app?.email ?? '—'}

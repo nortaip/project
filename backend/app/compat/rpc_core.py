@@ -506,17 +506,23 @@ async def block_user(
 async def request_provider_role(
     ctx: RpcContext, p_message: Any = None, p_company_name: Any = None,
     p_experience_years: Any = None, p_specialties: Any = None,
+    p_about: Any = None, p_phone: Any = None, p_update: Any = False,
 ) -> uuid.UUID:
-    """Provayder olmaq üçün müraciət (çağıranın öz adından). Qaytarır: id."""
+    """Provayder olmaq üçün müraciət (çağıranın öz adından). Qaytarır: id.
+    p_about / p_phone / p_update — ətraflı forma (köhnə klientlər göndərmir)."""
     actor = await _actor(ctx)
     specialties = [] if p_specialties is None else p_specialties
     if not isinstance(specialties, list) \
             or not all(isinstance(s, str) for s in specialties):
         raise _invalid("text[]", p_specialties)
+    specialties = [s.strip() for s in specialties if s.strip()]
+    about = (_text(p_about) or "").strip() or None
     req_id = await marketplace.request_provider_role(
         ctx.db, caller_id=actor.id, role=actor.role, message=_text(p_message),
-        company_name=_text(p_company_name),
-        experience_years=_int_opt(p_experience_years), specialties=specialties)
+        company_name=(_text(p_company_name) or "").strip() or None,
+        experience_years=_int_opt(p_experience_years), specialties=specialties,
+        about=about, phone=(_text(p_phone) or "").strip() or None,
+        update_pending=bool(p_update))
     await ctx.db.commit()
     return req_id
 

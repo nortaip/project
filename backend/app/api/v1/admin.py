@@ -925,7 +925,7 @@ async def svc_set_user_role(
 # ── İstifadəçi məlumatlarının admin tərəfindən redaktəsi ─────────
 _USER_EDITABLE = {
     "name", "email", "phone", "address", "birth_date", "company_name",
-    "experience_years", "specialties", "status", "avatar_url",
+    "experience_years", "specialties", "status", "avatar_url", "about",
 }
 # Pul sahələri yalnız ayrıca balans əməliyyatları ilə (ledger + audit) dəyişir
 _USER_MONEY = {"balance", "bonus_balance", "total_bonus_earned", "wallet_balance",
@@ -1024,7 +1024,8 @@ async def svc_update_user(db: AsyncSession, *, admin: User, user_id, data) -> di
     if not new_email and not new_phone:
         raise AdminError(400, "Hesabda ən azı e-poçt və ya telefon qalmalıdır (giriş üçün)")
 
-    for key, field, limit in (("address", "Ünvan", 300), ("company_name", "Şirkət", 120)):
+    for key, field, limit in (("address", "Ünvan", 300), ("company_name", "Şirkət", 120),
+                              ("about", "Haqqında", 1500)):
         if key in data:
             prof[key] = _opt_text(data[key], field, limit)
             changes[key] = prof[key]

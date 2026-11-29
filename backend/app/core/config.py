@@ -66,6 +66,8 @@ class Settings(BaseSettings):
     RATE_LIMIT_AUTH: str = "10/minute"      # login/register brute-force qoruması
     # Server jurnalının (server_logs) saxlanma müddəti, gün
     LOG_RETENTION_DAYS: int = 14
+    # Yalnız oxuma: rəy/dəstək ixracı (app/api/v1/insights.py); boş → söndürülüb
+    INSIGHTS_API_KEY: str = ""
 
     # ── Storage (S3-uyğunlu) ──
     S3_ENDPOINT: str = "http://localhost:9000"

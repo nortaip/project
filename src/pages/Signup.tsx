@@ -1,11 +1,10 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { message } from 'antd';
 import InputMask from 'react-input-mask';
 import {
   ArrowRight,
-  Briefcase,
   Eye,
   EyeOff,
   Lock,
@@ -20,11 +19,12 @@ import {
 import { supabase } from '../lib/supabase';
 import { Button, Field, Input } from '../components/ui';
 import { SEO } from '../components/SEO';
-
-interface Specialty {
-  id: string;
-  label: string;
-}
+import ProviderDetailsForm, {
+  emptyProviderDetails,
+  providerDetailsPayload,
+  validateProviderDetails,
+  type ProviderDetails,
+} from '../components/ProviderDetailsForm';
 
 type Role = 'customer' | 'provider';
 
@@ -41,24 +41,13 @@ export function Signup() {
   const [birthDate, setBirthDate] = useState('');
   const [address, setAddress] = useState('');
 
-  // Provider-only
-  const [company, setCompany] = useState('');
-  const [experience, setExperience] = useState('');
-  const [selectedSpecialties, setSelectedSpecialties] = useState<string[]>([]);
-  const [specialties, setSpecialties] = useState<Specialty[]>([]);
+  // Provider-only — ətraflı usta məlumatı (ortaq forma)
+  const [proDetails, setProDetails] = useState<ProviderDetails>(emptyProviderDetails);
 
   const [loading, setLoading] = useState(false);
   const [socialLoading, setSocialLoading] = useState(false);
   const [safetyAgreed, setSafetyAgreed] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-
-  useEffect(() => {
-    void supabase
-      .from('service_categories')
-      .select('id, label')
-      .order('label', { ascending: true })
-      .then(({ data }) => setSpecialties((data ?? []) as Specialty[]));
-  }, []);
 
   const validate = (): boolean => {
     const e: Record<string, string> = {};
@@ -71,6 +60,7 @@ export function Signup() {
     if (password.length < 6) e.password = 'Parol minimum 6 simvol';
     if (role === 'provider' && !safetyAgreed)
       e.safetyAgreed = 'Qaydaları qəbul etmək məcburidir';
+    if (role === 'provider') Object.assign(e, validateProviderDetails(proDetails));
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -91,10 +81,12 @@ export function Signup() {
             address,
             email: email.trim() || null,
             birth_date: birthDate || null,
-            company_name: role === 'provider' ? company : null,
+            company_name: role === 'provider' ? proDetails.company.trim() || null : null,
             experience_years:
-              role === 'provider' && experience ? parseInt(experience, 10) : 0,
-            specialties: role === 'provider' ? selectedSpecialties : [],
+              role === 'provider' && proDetails.experience
+                ? parseInt(proDetails.experience, 10)
+                : 0,
+            specialties: role === 'provider' ? proDetails.specialties : [],
           },
         },
       });
@@ -126,11 +118,15 @@ export function Signup() {
 
         // Provider müraciəti yarat
         if (wantsProvider) {
+          const pl = providerDetailsPayload(proDetails);
           await supabase.rpc('request_provider_role', {
             p_message: null,
-            p_company_name: company || null,
-            p_experience_years: experience ? parseInt(experience, 10) : null,
-            p_specialties: selectedSpecialties,
+            p_company_name: pl.company_name,
+            p_experience_years: pl.experience_years,
+            p_specialties: pl.specialties,
+            p_about: pl.about,
+            p_phone: formattedPhone,
+            p_update: true,
           });
           message.success(
             'Hesab yaradıldı. Provayder statusu admin təsdiqindən sonra aktivləşəcək.',
@@ -163,12 +159,6 @@ export function Signup() {
       }`);
       setSocialLoading(false);
     }
-  };
-
-  const toggleSpecialty = (label: string) => {
-    setSelectedSpecialties((prev) =>
-      prev.includes(label) ? prev.filter((s) => s !== label) : [...prev, label],
-    );
   };
 
   return (
@@ -335,48 +325,7 @@ export function Signup() {
                 <p className="text-xs font-bold uppercase tracking-wide text-brand-700 mb-3">
                   Provayder məlumatları
                 </p>
-                <Field label="Şirkət adı" icon={<Briefcase size={20} />}>
-                  <Input
-                    hasIcon
-                    placeholder="Şirkət (əgər varsa)"
-                    value={company}
-                    onChange={(e) => setCompany(e.target.value)}
-                  />
-                </Field>
-                <Field label="Təcrübə (il)" icon={<Wrench size={20} />}>
-                  <Input
-                    hasIcon
-                    type="number"
-                    min={0}
-                    placeholder="5"
-                    value={experience}
-                    onChange={(e) => setExperience(e.target.value)}
-                  />
-                </Field>
-                <Field
-                  label="İxtisaslar"
-                  hint="Birdən çox seçə bilərsən"
-                >
-                  <div className="flex flex-wrap gap-2">
-                    {specialties.map((s) => {
-                      const selected = selectedSpecialties.includes(s.label);
-                      return (
-                        <button
-                          key={s.id}
-                          type="button"
-                          onClick={() => toggleSpecialty(s.label)}
-                          className={`px-3 py-1.5 rounded-xl text-sm font-bold transition-all border ${
-                            selected
-                              ? 'bg-brand-600 text-white border-brand-600'
-                              : 'bg-white text-ink-soft border-border hover:border-brand-300'
-                          }`}
-                        >
-                          {s.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </Field>
+                <ProviderDetailsForm value={proDetails} onChange={setProDetails} errors={errors} />
               </div>
             )}
 

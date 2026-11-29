@@ -29,6 +29,7 @@ interface Provider {
   email: string | null;
   phone_number: string | null;
   company_name: string | null;
+  about?: string | null;
 }
 
 interface ServiceItem {
@@ -47,6 +48,8 @@ export function ProviderProfile() {
   const navigate = useNavigate();
   const [provider, setProvider] = useState<Provider | null>(null);
   const [services, setServices] = useState<ServiceItem[]>([]);
+  /** kateqoriya / alt kateqoriya ID → ad (sahələr ID kimi saxlanır) */
+  const [fieldNames, setFieldNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -57,9 +60,15 @@ export function ProviderProfile() {
         .from('services')
         .select('id, title, description, price, category, images, rating')
         .eq('provider_id', id),
-    ]).then(([pResp, sResp]) => {
+      supabase.from('service_categories').select('id, label'),
+      supabase.from('service_subcategories').select('id, label'),
+    ]).then(([pResp, sResp, cResp, scResp]) => {
       setProvider(pResp.data as Provider);
       setServices((sResp.data ?? []) as ServiceItem[]);
+      const names: Record<string, string> = {};
+      for (const r of [...(cResp.data ?? []), ...(scResp.data ?? [])] as { id: string; label: string }[])
+        names[r.id] = r.label;
+      setFieldNames(names);
       setLoading(false);
     });
   }, [id]);
@@ -156,9 +165,9 @@ export function ProviderProfile() {
                   {Number(provider.rating ?? 0).toFixed(1)}
                 </span>
               )}
-              {provider.experience_years && (
+              {(provider.experience_years ?? 0) > 0 && (
                 <span className="inline-flex items-center gap-1">
-                  <Briefcase size={14} /> {t('providerProfile.experience', { count: provider.experience_years })}
+                  <Briefcase size={14} /> {t('providerProfile.experience', { count: provider.experience_years ?? 0 })}
                 </span>
               )}
               {provider.address && (
@@ -169,7 +178,13 @@ export function ProviderProfile() {
             </div>
 
             {(() => {
-              const tags = (provider.specialties ?? []).filter((s) => s && !isUuid(s));
+              const tags = Array.from(
+                new Set(
+                  (provider.specialties ?? [])
+                    .map((s) => fieldNames[s] ?? s)
+                    .filter((s) => s && !isUuid(s)),
+                ),
+              );
               if (tags.length === 0) return null;
               return (
                 <div className="mt-3 flex flex-wrap gap-1.5">
@@ -184,6 +199,12 @@ export function ProviderProfile() {
                 </div>
               );
             })()}
+
+            {provider.about?.trim() && (
+              <p className="mt-3 text-sm text-ink-soft whitespace-pre-line leading-relaxed">
+                {provider.about.trim()}
+              </p>
+            )}
           </div>
         </div>
 
