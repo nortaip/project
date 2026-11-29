@@ -1,11 +1,11 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '../types/supabase';
 
-// Server ünvanı: öz Python + PostgreSQL backend-imiz (Supabase-uyğun API).
-// VITE_API_URL üstünlük təşkil edir; köhnə VITE_SUPABASE_URL adı da qəbul olunur.
-const supabaseUrl = import.meta.env.VITE_API_URL || import.meta.env.VITE_SUPABASE_URL;
+// Server ünvanı: öz Python + PostgreSQL backend-imiz (Supabase-uyğun API, amma
+// Supabase-in özü istifadə olunmur — `supabase-js` sadəcə klient kitabxanasıdır).
+const supabaseUrl = import.meta.env.VITE_API_URL;
 // Öz backend-imizdə açıq açar tələb olunmur — klient kitabxanası boş dəyər qəbul etmir
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || 'ellit-public';
+const supabaseAnonKey = 'ellit-public';
 
 if (!supabaseUrl) {
   throw new Error('Server ünvanı təyin olunmayıb: .env faylında VITE_API_URL yazın.');

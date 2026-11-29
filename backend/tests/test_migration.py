@@ -372,18 +372,11 @@ async def main() -> None:
           rc == 0 and "yenilik yoxdur" in out and await tgt.fetchval(
               "select balance from profiles where id = $1::uuid", info["email_user"]) == b0 + 8,
           out[-400:])
-    # Worker işi: SUPABASE_SYNC_DB_URL verilibsə eyni sinxron dövri işləyir
+    # Avtomatik sinxron söndürülüb: worker-in dövri işləri Supabase-ə qoşulmur
     from app.services import cron
-    os.environ.pop("SUPABASE_SYNC_DB_URL", None)
-    check("SUPABASE_SYNC_DB_URL yoxdursa worker işi heç nə etmir", await cron.supabase_sync() == 0)
-    notif2 = await src.fetchval(
-        "insert into public.notifications (user_id, title, body) values ($1::uuid, 'Mobil 2', 'y')"
-        " returning id", info["email_user"])
-    os.environ["SUPABASE_SYNC_DB_URL"] = _url(SRC_DB)
-    n = await cron.supabase_sync()
-    check("worker işi Supabase-dəki yeni bildirişi köçürdü", n >= 1 and await tgt.fetchval(
-        "select count(*) from notifications where id = $1", notif2) == 1, str(n))
-    os.environ.pop("SUPABASE_SYNC_DB_URL", None)
+    check("worker-də Supabase sinxronu yoxdur",
+          not hasattr(cron, "supabase_sync")
+          and all("supabase" not in fn.__name__ for fn, _ in cron._JOBS))
     await src.close()
     await tgt.close()
 

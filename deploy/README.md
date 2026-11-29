@@ -319,8 +319,8 @@ Epoint veb hesabının nəticə linkini əvvəlki dəyərə qaytarın. Yenidən 
 
 Mağaza yeni mobil versiyanı təsdiqləyənə qədər veb (`WEB_API_URL` dolu) və köhnə
 mobil Supabase-də qalır; serverdə `api` + `worker` işləyir (`web` toxunulmur).
-Worker hər `SUPABASE_SYNC_MINUTES` dəqiqədən bir Supabase-dəki yeni datanı bu
-bazaya köçürür (tək istiqamət: Supabase → server). Əmrləri bir-bir işlədin.
+(Tarixi qeyd: keçid dövründə worker Supabase-dəki yeni datanı bu bazaya
+köçürürdü; bu avtomatik sinxron artıq söndürülüb.) Əmrləri bir-bir işlədin.
 
 **1. Kod + miqrasiyalar**
 ```bash
@@ -410,10 +410,11 @@ docker compose run --rm --no-deps -e SUPABASE_URL api python scripts/migrate_sto
 docker compose up -d
 ```
 
-Köhnə mobil versiya istifadə olunduğu müddətdə worker bunu özü təkrarlasın:
-`.env`-də `SUPABASE_SYNC_DB_URL` (+ fayllar üçün `SUPABASE_URL`,
-`SUPABASE_SERVICE_KEY`), sonra `docker compose up -d worker`. Loqu:
-`docker compose logs worker | grep supabase_sync`.
+Avtomatik sinxron (worker) söndürülüb: Supabase istifadədən çıxarılıb, köhnə
+mobil versiyadan trafik yoxdur. Yuxarıdakı skriptlər yalnız əl ilə, bir dəfəlik
+köçürmə üçün qalır. `.env`-dəki köhnə açarları silin:
+`./set-env.sh --clear SUPABASE_SYNC_DB_URL` (eyni qayda ilə `SUPABASE_URL`,
+`SUPABASE_SERVICE_KEY`).
 
 ## 6. Mobil tətbiq
 

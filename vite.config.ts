@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 
 /**
  * index.html-dəki Content-Security-Policy-yə API serverinin ünvanını yazır.
- * Server ünvanı .env-dəki VITE_API_URL-dən (və ya köhnə VITE_SUPABASE_URL-dən)
+ * Server ünvanı .env-dəki VITE_API_URL-dən
  * götürülür; brauzer yalnız CSP-də adı çəkilən serverlərə qoşula bilir —
  * bu olmasa öz backend-imizə sorğular bloklanar. Realtime üçün wss/ws
  * variantı da əlavə olunur.
@@ -33,7 +33,7 @@ function cspApiOrigin(apiUrl: string | undefined): Plugin {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   return {
-    plugins: [react(), cspApiOrigin(env.VITE_API_URL || env.VITE_SUPABASE_URL)],
+    plugins: [react(), cspApiOrigin(env.VITE_API_URL)],
     optimizeDeps: {
       exclude: ['lucide-react'],
     },
