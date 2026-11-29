@@ -1,11 +1,19 @@
 import { useEffect, useState } from 'react';
 import { message } from 'antd';
 import {
+  AlertTriangle,
+  BadgeCheck,
   Briefcase,
+  Cake,
   Calendar,
   Check,
+  History,
   Mail,
+  MapPin,
+  MessageCircle,
   Phone,
+  ShoppingBag,
+  Wrench,
   User as UserIcon,
   X,
 } from 'lucide-react';
@@ -24,14 +32,63 @@ interface ProviderRequest {
   admin_note: string | null;
   created_at: string;
   decided_at: string | null;
-  applicant?: {
-    id: string;
-    name: string | null;
-    email: string | null;
-    phone_number: string | null;
-    avatar_url: string | null;
-  } | null;
+  applicant?: Applicant | null;
+  /** Müştəri kimi verdiyi sifarişlər və əvvəlki müraciətləri */
+  history?: { orders: number; previous: { status: string; created_at: string }[] };
 }
+
+interface Applicant {
+  id: string;
+  name: string | null;
+  email: string | null;
+  phone_number: string | null;
+  avatar_url: string | null;
+  address: string | null;
+  birth_date: string | null;
+  created_at: string | null;
+  verification_status: string | null;
+  is_verified: boolean | null;
+  experience_years: number | null;
+  company_name: string | null;
+}
+
+/** Kateqoriya / alt kateqoriya ID-si → ad (mobil ID göndərir, veb qeydiyyatı ad). */
+type SpecialtyNames = Record<string, string>;
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+/** 29.11.2026 20:12 — brauzerin dil paketindən asılı deyil ("M11" çıxmır). */
+function fmtDateTime(iso: string | null, withTime = true): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const date = `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()}`;
+  return withTime ? `${date} ${pad2(d.getHours())}:${pad2(d.getMinutes())}` : date;
+}
+
+function ageOf(birth: string | null): number | null {
+  if (!birth) return null;
+  const b = new Date(birth);
+  if (Number.isNaN(b.getTime())) return null;
+  const now = new Date();
+  let age = now.getFullYear() - b.getFullYear();
+  if (now < new Date(now.getFullYear(), b.getMonth(), b.getDate())) age -= 1;
+  return age >= 0 && age < 120 ? age : null;
+}
+
+const KYC_LABEL: Record<string, { label: string; cls: string }> = {
+  approved: { label: 'KYC təsdiqlənib', cls: 'bg-success/15 text-success' },
+  pending: { label: 'KYC yoxlamada', cls: 'bg-warning/15 text-warning' },
+  rejected: { label: 'KYC rədd edilib', cls: 'bg-danger/15 text-danger' },
+  resubmit_required: { label: 'KYC təkrar istənib', cls: 'bg-warning/15 text-warning' },
+  not_submitted: { label: 'KYC göndərilməyib', cls: 'bg-surface-alt text-muted' },
+};
+
+const REQ_STATUS_LABEL: Record<string, string> = {
+  pending: 'gözləyir',
+  approved: 'təsdiqlənib',
+  rejected: 'rədd edilib',
+  cancelled: 'ləğv edilib',
+};
 
 const STATUS_FILTERS = [
   { value: 'pending', label: 'Gözləyən' },
@@ -51,6 +108,24 @@ export default function ProviderRequestsAdmin() {
     action: 'approve' | 'reject';
   } | null>(null);
   const [pendingCount, setPendingCount] = useState(0);
+  const [names, setNames] = useState<SpecialtyNames>({});
+
+  // Kateqoriya adları — bir dəfə
+  useEffect(() => {
+    void (async () => {
+      const [{ data: cats }, { data: subs }] = await Promise.all([
+        supabase.from('service_categories').select('id, label'),
+        supabase.from('service_subcategories').select('id, label, category_id'),
+      ]);
+      const map: SpecialtyNames = {};
+      for (const c of (cats ?? []) as { id: string; label: string }[]) map[c.id] = c.label;
+      for (const sc of (subs ?? []) as { id: string; label: string; category_id: string }[]) {
+        const parent = map[sc.category_id];
+        map[sc.id] = parent ? `${parent} › ${sc.label}` : sc.label;
+      }
+      setNames(map);
+    })();
+  }, []);
 
   useEffect(() => {
     void load();
@@ -75,18 +150,49 @@ export default function ProviderRequestsAdmin() {
 
       const rows = (data ?? []) as ProviderRequest[];
       const userIds = Array.from(new Set(rows.map((r) => r.user_id)));
-      let profMap: Record<string, ProviderRequest['applicant']> = {};
+      let profMap: Record<string, Applicant> = {};
+      const orders: Record<string, number> = {};
+      const previous: Record<string, { id: string; status: string; created_at: string }[]> = {};
       if (userIds.length > 0) {
-        const { data: profs } = await supabase
-          .from('profiles')
-          .select('id, name, email, phone_number, avatar_url')
-          .in('id', userIds);
+        const [{ data: profs }, { data: opps }, { data: allReqs }] = await Promise.all([
+          supabase
+            .from('profiles')
+            .select(
+              'id, name, email, phone_number, avatar_url, address, birth_date, created_at,' +
+                ' verification_status, is_verified, experience_years, company_name',
+            )
+            .in('id', userIds),
+          supabase.from('opportunities').select('created_by').in('created_by', userIds).limit(5000),
+          supabase
+            .from('provider_requests')
+            .select('id, user_id, status, created_at')
+            .in('user_id', userIds)
+            .order('created_at', { ascending: false }),
+        ]);
         profMap = Object.fromEntries(
-          (profs ?? []).map((p) => [p.id, p as ProviderRequest['applicant']]),
+          ((profs ?? []) as unknown as Applicant[]).map((p) => [p.id, p]),
         );
+        for (const o of (opps ?? []) as { created_by: string }[]) {
+          orders[o.created_by] = (orders[o.created_by] ?? 0) + 1;
+        }
+        for (const r of (allReqs ?? []) as {
+          id: string;
+          user_id: string;
+          status: string;
+          created_at: string;
+        }[]) {
+          (previous[r.user_id] ??= []).push(r);
+        }
       }
       setReqs(
-        rows.map((r) => ({ ...r, applicant: profMap[r.user_id] ?? null })),
+        rows.map((r) => ({
+          ...r,
+          applicant: profMap[r.user_id] ?? null,
+          history: {
+            orders: orders[r.user_id] ?? 0,
+            previous: (previous[r.user_id] ?? []).filter((p) => p.id !== r.id),
+          },
+        })),
       );
 
       const { count } = await pendingCountPromise;
@@ -148,6 +254,7 @@ export default function ProviderRequestsAdmin() {
             <RequestRow
               key={req.id}
               req={req}
+              names={names}
               onApprove={() => setDecisionFor({ req, action: 'approve' })}
               onReject={() => setDecisionFor({ req, action: 'reject' })}
             />
@@ -172,114 +279,213 @@ export default function ProviderRequestsAdmin() {
 
 function RequestRow({
   req,
+  names,
   onApprove,
   onReject,
 }: {
   req: ProviderRequest;
+  names: SpecialtyNames;
   onApprove: () => void;
   onReject: () => void;
 }) {
-  const dt = new Date(req.created_at).toLocaleString('az', {
-    day: '2-digit',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
   const app = req.applicant;
+  const age = ageOf(app?.birth_date ?? null);
+  // profildəki 0 standart dəyərdir — "qeyd edilməyib" sayılır
+  const experience = req.experience_years ?? (app?.experience_years || null);
+  const company = req.company_name || app?.company_name || null;
+  const kyc = KYC_LABEL[app?.verification_status ?? 'not_submitted'] ?? KYC_LABEL.not_submitted;
+  const phoneDigits = (app?.phone_number ?? '').replace(/\D/g, '');
+  // ID → ad; veb qeydiyyatı adın özünü göndərir — olduğu kimi göstərilir
+  const fields = (req.specialties ?? []).map((s) => ({
+    key: s,
+    label: names[s] ?? s,
+    unknown: !names[s] && /^[0-9a-f-]{36}$/i.test(s),
+  }));
 
   return (
     <Card variant="default" padding="md">
-      <div className="flex items-start gap-3">
-        {app?.avatar_url ? (
-          <img
-            src={app.avatar_url}
-            alt={app.name ?? ''}
-            className="w-14 h-14 rounded-2xl object-cover shrink-0"
-          />
-        ) : (
-          <div className="w-14 h-14 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0 font-extrabold text-xl">
-            {(app?.name ?? app?.email ?? '?')[0]?.toUpperCase()}
-          </div>
-        )}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap mb-1">
-            <h3 className="font-extrabold text-ink">
-              {app?.name ?? app?.email ?? `ID: ${req.user_id.slice(0, 8)}`}
-            </h3>
-            <StatusBadge status={req.status} />
-          </div>
-          {req.message && (
-            <p className="text-sm text-ink-soft mb-2">{req.message}</p>
-          )}
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted mb-2">
-            {app?.email && (
-              <span className="inline-flex items-center gap-1">
-                <Mail size={12} /> {app.email}
-              </span>
-            )}
-            {app?.phone_number && (
-              <span className="inline-flex items-center gap-1">
-                <Phone size={12} /> {app.phone_number}
-              </span>
-            )}
-            <span className="inline-flex items-center gap-1">
-              <Calendar size={12} /> {dt}
-            </span>
-          </div>
-          {(req.company_name || req.experience_years != null) && (
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-soft mb-2">
-              {req.company_name && (
-                <span className="inline-flex items-center gap-1">
-                  <Briefcase size={12} /> {req.company_name}
-                </span>
-              )}
-              {req.experience_years != null && (
-                <span className="inline-flex items-center gap-1">
-                  <UserIcon size={12} /> {req.experience_years} il təcrübə
-                </span>
-              )}
+      <div className="flex flex-col lg:flex-row lg:items-start gap-4">
+        <div className="flex items-start gap-3 flex-1 min-w-0">
+          {app?.avatar_url ? (
+            <img
+              src={app.avatar_url}
+              alt={app.name ?? ''}
+              className="w-14 h-14 rounded-2xl object-cover shrink-0"
+            />
+          ) : (
+            <div className="w-14 h-14 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0 font-extrabold text-xl">
+              {(app?.name ?? app?.email ?? '?')[0]?.toUpperCase()}
             </div>
           )}
-          {req.specialties.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {req.specialties.map((s) => (
-                <span
-                  key={s}
-                  className="text-xs px-2 py-0.5 rounded-md bg-brand-50 text-brand-700 font-semibold"
-                >
-                  {s}
+          <div className="flex-1 min-w-0 space-y-3">
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="font-extrabold text-ink text-lg">
+                  {app?.name ?? app?.email ?? `ID: ${req.user_id.slice(0, 8)}`}
+                </h3>
+                <StatusBadge status={req.status} />
+                <span className={`text-xs font-bold px-2 py-0.5 rounded-md ${kyc.cls}`}>
+                  {kyc.label}
                 </span>
-              ))}
+              </div>
+              <p className="text-xs text-muted mt-0.5 inline-flex items-center gap-1">
+                <Calendar size={12} /> Müraciət: {fmtDateTime(req.created_at)}
+              </p>
             </div>
+
+            {/* Nə ustası olmaq istəyir */}
+            <div className="rounded-xl border border-brand-100 bg-brand-50/50 p-3">
+              <p className="text-xs font-bold text-brand-700 uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                <Wrench size={13} /> İşləmək istədiyi sahələr
+              </p>
+              {fields.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {fields.map((f) => (
+                    <span
+                      key={f.key}
+                      className={`text-sm px-2.5 py-1 rounded-lg font-bold ${
+                        f.unknown
+                          ? 'bg-surface-alt text-muted'
+                          : 'bg-white text-brand-700 border border-brand-200'
+                      }`}
+                      title={f.unknown ? 'Bu kateqoriya silinib və ya tapılmadı' : undefined}
+                    >
+                      {f.unknown ? 'Silinmiş kateqoriya' : f.label}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-warning font-semibold flex items-start gap-1.5">
+                  <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+                  <span>Sahə seçilməyib — təsdiqləməzdən əvvəl istifadəçidən soruşun.</span>
+                </p>
+              )}
+            </div>
+
+            {req.message && (
+              <blockquote className="text-sm text-ink-soft border-l-4 border-brand-200 pl-3 italic">
+                “{req.message}”
+              </blockquote>
+            )}
+
+            {/* Ətraflı məlumat */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-2 text-sm">
+              <Detail icon={<Phone size={14} />} label="Telefon">
+                {app?.phone_number ?? '—'}
+              </Detail>
+              <Detail icon={<Mail size={14} />} label="E-poçt">
+                {app?.email ?? '—'}
+              </Detail>
+              <Detail icon={<MapPin size={14} />} label="Ünvan">
+                {app?.address || '—'}
+              </Detail>
+              <Detail icon={<Cake size={14} />} label="Doğum tarixi">
+                {app?.birth_date
+                  ? `${fmtDateTime(app.birth_date, false)}${age != null ? ` (${age} yaş)` : ''}`
+                  : '—'}
+              </Detail>
+              <Detail icon={<UserIcon size={14} />} label="Təcrübə">
+                {experience != null ? `${experience} il` : '—'}
+              </Detail>
+              <Detail icon={<Briefcase size={14} />} label="Şirkət">
+                {company ?? '—'}
+              </Detail>
+              <Detail icon={<BadgeCheck size={14} />} label="Qeydiyyat">
+                {fmtDateTime(app?.created_at ?? null, false)}
+              </Detail>
+              <Detail icon={<ShoppingBag size={14} />} label="Müştəri kimi sifarişləri">
+                {req.history?.orders ?? 0}
+              </Detail>
+              <Detail icon={<History size={14} />} label="Əvvəlki müraciətlər">
+                {req.history && req.history.previous.length > 0
+                  ? req.history.previous
+                      .map(
+                        (p) =>
+                          `${fmtDateTime(p.created_at, false)} — ${REQ_STATUS_LABEL[p.status] ?? p.status}`,
+                      )
+                      .join(', ')
+                  : 'yoxdur'}
+              </Detail>
+            </div>
+
+            {req.admin_note && req.status !== 'pending' && (
+              <p className="text-xs text-ink-soft bg-surface-alt rounded-lg px-2 py-1">
+                <span className="font-bold">Admin qeydi:</span> {req.admin_note}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="flex lg:flex-col gap-2 shrink-0 flex-wrap">
+          {req.status === 'pending' && (
+            <>
+              <Button
+                variant="primary"
+                size="sm"
+                leftIcon={<Check size={14} />}
+                onClick={onApprove}
+              >
+                Təsdiqlə
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                leftIcon={<X size={14} />}
+                onClick={onReject}
+              >
+                İmtina
+              </Button>
+            </>
           )}
-          {req.admin_note && req.status !== 'pending' && (
-            <p className="mt-2 text-xs text-ink-soft bg-surface-alt rounded-lg px-2 py-1">
-              <span className="font-bold">Admin qeydi:</span> {req.admin_note}
-            </p>
+          {phoneDigits && (
+            <>
+              <a
+                href={`tel:+${phoneDigits}`}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border border-border text-sm font-bold text-ink-soft hover:border-brand-300"
+              >
+                <Phone size={14} /> Zəng et
+              </a>
+              <a
+                href={`https://wa.me/${phoneDigits}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border border-border text-sm font-bold text-emerald-700 hover:border-emerald-300"
+              >
+                <MessageCircle size={14} /> WhatsApp
+              </a>
+            </>
+          )}
+          {app?.email && (
+            <a
+              href={`mailto:${app.email}`}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border border-border text-sm font-bold text-ink-soft hover:border-brand-300"
+            >
+              <Mail size={14} /> E-poçt
+            </a>
           )}
         </div>
-        {req.status === 'pending' && (
-          <div className="flex flex-col gap-2 shrink-0">
-            <Button
-              variant="primary"
-              size="sm"
-              leftIcon={<Check size={14} />}
-              onClick={onApprove}
-            >
-              Təsdiqlə
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              leftIcon={<X size={14} />}
-              onClick={onReject}
-            >
-              İmtina
-            </Button>
-          </div>
-        )}
       </div>
     </Card>
+  );
+}
+
+function Detail({
+  icon,
+  label,
+  children,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-start gap-2 min-w-0">
+      <span className="text-muted mt-0.5 shrink-0">{icon}</span>
+      <div className="min-w-0">
+        <p className="text-[11px] font-bold text-muted uppercase tracking-wide">{label}</p>
+        <p className="text-ink break-words">{children}</p>
+      </div>
+    </div>
   );
 }
 
