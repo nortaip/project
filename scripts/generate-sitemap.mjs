@@ -12,9 +12,7 @@
  *   public/sitemap-services.xml
  *   public/sitemap-providers.xml
  *
- * .env tələb edir:
- *   VITE_SUPABASE_URL
- *   VITE_SUPABASE_ANON_KEY
+ * Server: VITE_API_URL (standart https://api.ellit.az) — öz backend-imiz.
  */
 
 import { createClient } from '@supabase/supabase-js';
@@ -26,15 +24,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const SITE_URL = 'https://ellit.az';
 
-const SUPABASE_URL = process.env.VITE_SUPABASE_URL;
-const SUPABASE_KEY = process.env.VITE_SUPABASE_ANON_KEY;
+const API_URL = (process.env.VITE_API_URL || 'https://api.ellit.az').replace(/\/+$/, '');
 
-if (!SUPABASE_URL || !SUPABASE_KEY) {
-  console.error('[sitemap] Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY in env.');
-  process.exit(1);
-}
-
-const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+// Öz backend-imiz açıq açar tələb etmir — kitabxana boş dəyər qəbul etmir
+const supabase = createClient(API_URL, 'ellit-public');
 
 // AZ-aware slug (src/lib/slug.ts ilə uyğun)
 const AZ_MAP = {
