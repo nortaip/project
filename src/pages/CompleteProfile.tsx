@@ -6,6 +6,12 @@ import InputMask from 'react-input-mask';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { Button, Field, Input, PageContainer } from '../components/ui';
+import ProviderDetailsForm, {
+  emptyProviderDetails,
+  providerDetailsPayload,
+  validateProviderDetails,
+  type ProviderDetails,
+} from '../components/ProviderDetailsForm';
 
 type Role = 'customer' | 'provider';
 
@@ -18,6 +24,10 @@ export function CompleteProfile() {
   const [address, setAddress] = useState('');
   const [birthDate, setBirthDate] = useState('');
   const [role, setRole] = useState<Role>('customer');
+  // Mövcud rol: usta/admin bu səhifədən rolunu dəyişə bilməz (əvvəl usta
+  // profilini redaktə edəndə müştəriyə düşürdü)
+  const [existingRole, setExistingRole] = useState<string | null>(null);
+  const [proDetails, setProDetails] = useState<ProviderDetails>(emptyProviderDetails);
 
   const [loading, setLoading] = useState(false);
   const [safetyAgreed, setSafetyAgreed] = useState(false);
@@ -70,7 +80,10 @@ export function CompleteProfile() {
       }
       if (existing?.address) setAddress(existing.address);
       if (existing?.birth_date) setBirthDate(existing.birth_date);
-      if (existing?.role) setRole(existing.role as typeof role);
+      if (existing?.role) {
+        setExistingRole(existing.role);
+        setRole(existing.role === 'provider' ? 'provider' : 'customer');
+      }
     })();
   }, [navigate]);
 
@@ -85,27 +98,34 @@ export function CompleteProfile() {
       if (raw.length !== 12 || !raw.startsWith('994'))
         next.phone = 'Telefon: +994XXXXXXXXX';
     }
-    if (role === 'provider' && !safetyAgreed)
+    const lockedRole = existingRole !== null && existingRole !== 'customer';
+    const applying = role === 'provider' && !lockedRole;
+    if (applying && !safetyAgreed)
       next.safetyAgreed = 'Qaydaları qəbul etmək məcburidir';
+    if (applying) {
+      Object.assign(next, validateProviderDetails(proDetails));
+      if (!phone || phone.replace(/\D/g, '').length !== 12)
+        next.phone = 'Usta üçün telefon məcburidir: +994XXXXXXXXX';
+    }
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
     setLoading(true);
     try {
-      const wantsProvider = role === 'provider';
+      // Usta/admin: rol toxunulmur; müştəri usta seçibsə — müraciət (rol
+      // admin təsdiqinə qədər 'customer' qalır)
+      const wantsProvider = role === 'provider' && !lockedRole;
 
-      // Auth metadata yenilə (provider seçilibsə də ad qalır, role pending)
       await supabase.auth.updateUser({
-        data: { name, role: wantsProvider ? 'customer' : role },
+        data: lockedRole ? { name } : { name, role: 'customer' },
       });
 
-      // Profile cədvəlinə upsert — provayder isə role 'customer' qalır
       const { error } = await supabase.from('profiles').upsert(
         {
           id: user.id,
           email: user.email ?? null,
           name,
-          role: wantsProvider ? 'customer' : role,
+          ...(lockedRole ? {} : { role: 'customer' }),
           phone_number: phone ? phone.replace(/\D/g, '') : null,
           address: address || null,
           birth_date: birthDate || null,
@@ -118,15 +138,17 @@ export function CompleteProfile() {
       if (error) throw error;
 
       if (wantsProvider) {
+        const pl = providerDetailsPayload(proDetails);
         const { error: rpcErr } = await supabase.rpc('request_provider_role', {
           p_message: null,
-          p_company_name: null,
-          p_experience_years: null,
-          p_specialties: [],
+          p_company_name: pl.company_name,
+          p_experience_years: pl.experience_years,
+          p_specialties: pl.specialties,
+          p_about: pl.about,
+          p_phone: phone,
+          p_update: true,
         });
-        if (rpcErr && !rpcErr.message?.includes('artıq aktiv müraciətiniz')) {
-          throw rpcErr;
-        }
+        if (rpcErr) throw rpcErr;
         message.success(
           'Profil tamamlandı. Provayder statusu admin təsdiqindən sonra aktivləşəcək.',
         );
@@ -169,7 +191,8 @@ export function CompleteProfile() {
 
         <div className="bg-white rounded-3xl border border-border shadow-card-lg p-6 sm:p-7">
           <form onSubmit={handleSubmit} noValidate>
-            {/* Role */}
+            {/* Role — usta/admin üçün göstərilmir (rol buradan dəyişmir) */}
+            {(existingRole === null || existingRole === 'customer') && (
             <Field label="Hesab tipi" required>
               <div className="grid grid-cols-2 gap-2">
                 {(['customer', 'provider'] as Role[]).map((r) => {
@@ -198,6 +221,7 @@ export function CompleteProfile() {
                 })}
               </div>
             </Field>
+            )}
 
             <Field
               label="Ad Soyad"
@@ -252,7 +276,16 @@ export function CompleteProfile() {
             </Field>
 
             {/* Provider Safety Agreement */}
-            {role === 'provider' && (
+            {role === 'provider' && (existingRole === null || existingRole === 'customer') && (
+              <div className="bg-brand-50/50 border border-brand-100 rounded-2xl p-4 -mx-1 mb-4">
+                <p className="text-xs font-bold uppercase tracking-wide text-brand-700 mb-3">
+                  Usta məlumatları
+                </p>
+                <ProviderDetailsForm value={proDetails} onChange={setProDetails} errors={errors} />
+              </div>
+            )}
+
+            {role === 'provider' && (existingRole === null || existingRole === 'customer') && (
               <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6">
                 <label className="flex items-start gap-3 cursor-pointer">
                   <input

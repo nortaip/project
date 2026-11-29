@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Bell,
+  Briefcase,
   Building2,
   ChevronRight,
   CreditCard,
@@ -29,6 +30,7 @@ import {
   StatTile,
 } from '../components/ui';
 import PendingInvites from '../components/PendingInvites';
+import ProviderDetailsModal from '../components/ProviderDetailsModal';
 
 interface ProfileRow {
   id: string;
@@ -41,6 +43,7 @@ interface ProfileRow {
   bonus_balance: number | null;
   address: string | null;
   is_verified: boolean | null;
+  about?: string | null;
 }
 
 interface BookingSummary {
@@ -82,6 +85,9 @@ export default function CustomerProfile() {
   }>({ total: 0, completed: 0, spent: 0 });
   const [oppCount, setOppCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  // Usta müraciəti: 'none' | 'pending' | 'rejected' (müştəri üçün), usta üçün redaktə
+  const [proRequest, setProRequest] = useState<'none' | 'pending' | 'rejected'>('none');
+  const [proModal, setProModal] = useState<'apply' | 'edit' | null>(null);
 
   useEffect(() => {
     if (!user) {
@@ -95,6 +101,17 @@ export default function CustomerProfile() {
   const load = async () => {
     setLoading(true);
     try {
+      void supabase
+        .from('provider_requests')
+        .select('status')
+        .eq('user_id', user!.id)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+        .then(({ data }) => {
+          const st = (data as { status?: string } | null)?.status;
+          setProRequest(st === 'pending' ? 'pending' : st === 'rejected' ? 'rejected' : 'none');
+        });
       const [pResp, bResp] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', user!.id).single(),
         supabase
@@ -273,6 +290,49 @@ export default function CustomerProfile() {
         />
       </div>
 
+      {/* Usta olmaq / ustanın sahələri — hansı yolla daxil olmasından asılı deyil */}
+      {profile.role === 'provider' ? (
+        <button
+          type="button"
+          onClick={() => setProModal('edit')}
+          className="w-full mb-3 flex items-center gap-3 p-4 rounded-2xl border bg-white border-border hover:border-brand-300 text-left"
+        >
+          <span className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 bg-brand-50 text-brand-600">
+            <Briefcase size={20} />
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="block font-extrabold text-ink">Sahələrim və haqqımda</span>
+            <span className="block text-xs text-muted truncate">
+              {profile.about ? profile.about : 'İş sahələrinizi və gördüyünüz işi ətraflı yazın'}
+            </span>
+          </span>
+          <ChevronRight size={18} className="text-muted shrink-0" />
+        </button>
+      ) : profile.role === 'customer' ? (
+        <button
+          type="button"
+          onClick={() => setProModal('apply')}
+          className="w-full mb-3 flex items-center gap-3 p-4 rounded-2xl border bg-gradient-to-br from-amber-50 to-orange-50 border-amber-200 hover:border-amber-400 text-left"
+        >
+          <span className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 bg-amber-500 text-white">
+            <Briefcase size={20} />
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="block font-extrabold text-ink">
+              {proRequest === 'pending' ? 'Usta müraciətiniz yoxlanılır' : 'Usta ol'}
+            </span>
+            <span className="block text-xs text-muted truncate">
+              {proRequest === 'pending'
+                ? 'Sahənizi və ya təsvirinizi düzəltmək üçün basın'
+                : proRequest === 'rejected'
+                  ? 'Əvvəlki müraciət rədd edilib — yenidən göndərə bilərsiniz'
+                  : 'İşinizi və sahələrinizi yazın, sifariş qəbul etməyə başlayın'}
+            </span>
+          </span>
+          <ChevronRight size={18} className="text-muted shrink-0" />
+        </button>
+      ) : null}
+
       {/* Action grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-5">
         <ActionCard
@@ -424,6 +484,18 @@ export default function CustomerProfile() {
       <p className="mt-4 text-center text-xs text-muted">
         Ellit.az · Versiya 2.0
       </p>
+
+      {proModal && user && (
+        <ProviderDetailsModal
+          mode={proModal}
+          userId={user.id}
+          onClose={() => setProModal(null)}
+          onDone={() => {
+            setProModal(null);
+            void load();
+          }}
+        />
+      )}
     </PageContainer>
   );
 }

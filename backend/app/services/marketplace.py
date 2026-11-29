@@ -907,41 +907,88 @@ async def request_provider_role(
     db: AsyncSession, *, caller_id: uuid.UUID, role: str,
     message: str | None = None, company_name: str | None = None,
     experience_years: int | None = None, specialties: list[str] | None = None,
+    about: str | None = None, phone: str | None = None, update_pending: bool = False,
 ) -> uuid.UUID:
-    """Provayder olmaq üçün müraciət (request_provider_role portu)."""
+    """Provayder olmaq üçün müraciət (request_provider_role portu).
+
+    `about` — ustanın öz işini təsviri, `phone` — əlaqə telefonu (Google/Apple
+    ilə girənlərdə profildə olmur; profil telefonu boşdursa ora da yazılır).
+    `update_pending=True` — gözləyən müraciət varsa onu yeniləyir (istifadəçi
+    sahəsini təsdiqdən əvvəl düzəldə bilsin); yalnız verilən sahələr dəyişir.
+    Köhnə klientlər üçün standart davranış dəyişməyib: təkrar → xəta.
+    """
     if role in ("provider", *ADMIN_ROLES):
         raise OpError("Siz artıq provayder/admin statusundasınız")
+    if about is not None and len(about) > 1500:
+        raise OpError("Təsvir çox uzundur (ən çox 1500 simvol)")
+    if len(specialties or []) > 30:
+        raise OpError("Ən çox 30 sahə seçmək olar")
+    phone_e164 = None
+    if phone:
+        from app.services.identity import normalize_phone
+
+        digits = normalize_phone(phone)
+        if digits is None:
+            raise OpError("Telefon nömrəsi yanlışdır")
+        phone_e164 = f"+{digits}"
     pending = (
         await db.execute(
             text(
-                "select 1 from provider_requests"
-                " where user_id = :u and status = 'pending'"
+                "select id from provider_requests"
+                " where user_id = :u and status = 'pending' for update"
             ),
             {"u": caller_id},
         )
     ).first()
-    if pending:
+    if pending and not update_pending:
         raise OpError("Sizin artıq aktiv müraciətiniz var")
-    row = (
+    if pending:
+        req_id = pending.id
         await db.execute(
             text(
-                "insert into provider_requests"
-                " (user_id, message, company_name, experience_years, specialties)"
-                " values (:u, :m, :c, :e, cast(:sp as text[])) returning id"
+                "update provider_requests set"
+                "  message = coalesce(:m, message),"
+                "  company_name = coalesce(:c, company_name),"
+                "  experience_years = coalesce(:e, experience_years),"
+                "  specialties = case when cardinality(cast(:sp as text[])) > 0"
+                "                     then cast(:sp as text[]) else specialties end,"
+                "  about = coalesce(:ab, about),"
+                "  phone = coalesce(:ph, phone)"
+                " where id = :id"
             ),
-            {"u": caller_id, "m": message, "c": company_name,
-             "e": experience_years, "sp": list(specialties or [])},
+            {"id": req_id, "m": message, "c": company_name, "e": experience_years,
+             "sp": list(specialties or []), "ab": about, "ph": phone_e164},
         )
-    ).first()
+        action = "provider_request_update"
+    else:
+        req_id = (
+            await db.execute(
+                text(
+                    "insert into provider_requests (user_id, message, company_name,"
+                    " experience_years, specialties, about, phone)"
+                    " values (:u, :m, :c, :e, cast(:sp as text[]), :ab, :ph) returning id"
+                ),
+                {"u": caller_id, "m": message, "c": company_name,
+                 "e": experience_years, "sp": list(specialties or []),
+                 "ab": about, "ph": phone_e164},
+            )
+        ).scalar()
+        action = "provider_request"
+    if phone_e164:
+        await db.execute(
+            text("update profiles set phone_number = :p where id = :u"
+                 " and coalesce(phone_number, '') = ''"),
+            {"p": phone_e164, "u": caller_id},
+        )
     await db.execute(
         text(
             "insert into audit_log (actor_id, action, target_type, target_id, payload)"
-            " values (:a, 'provider_request', 'provider_request', :t,"
+            " values (:a, :act, 'provider_request', :t,"
             " jsonb_build_object('message', cast(:m as text)))"
         ),
-        {"a": caller_id, "t": str(row.id), "m": message},
+        {"a": caller_id, "act": action, "t": str(req_id), "m": message},
     )
-    return row.id
+    return req_id
 
 
 # ════════════════ Söhbətlər (chat) ══════════════════════════════════════

@@ -290,7 +290,9 @@ async def admin_approve_provider_request(
             "       company_name     = coalesce(r.company_name, p.company_name),"
             "       experience_years = coalesce(r.experience_years, p.experience_years),"
             "       specialties      = case when array_length(r.specialties, 1) > 0"
-            "                               then r.specialties else p.specialties end"
+            "                               then r.specialties else p.specialties end,"
+            "       about            = coalesce(nullif(r.about, ''), p.about),"
+            "       phone_number     = coalesce(nullif(p.phone_number, ''), r.phone)"
             "  from provider_requests r"
             " where r.id = :rid and p.id = r.user_id"
         ),

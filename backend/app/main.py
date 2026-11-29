@@ -21,6 +21,7 @@ from app.api.v1.brigades import router as brigades_router
 from app.api.v1.chat import router as chat_router
 from app.api.v1.kyc import router as kyc_router
 from app.api.v1.admin import router as admin_router
+from app.api.v1.insights import router as insights_router
 from app.api.v1.notifications import router as notifications_router
 from app.api.v1.password import router as password_router
 from app.api.v1.payments import router as payments_router
@@ -171,6 +172,7 @@ app.include_router(storage_router, prefix=settings.API_V1_PREFIX)
 app.include_router(disputes_router, prefix=settings.API_V1_PREFIX)
 app.include_router(withdrawals_router, prefix=settings.API_V1_PREFIX)
 app.include_router(admin_router, prefix=settings.API_V1_PREFIX)
+app.include_router(insights_router, prefix=settings.API_V1_PREFIX)
 app.include_router(ws_router)
 
 # ── Supabase-uyğun giriş qatı (klientlərdə yalnız server ünvanı dəyişir) ──

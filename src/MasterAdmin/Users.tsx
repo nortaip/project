@@ -1,6 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
 import {
-  Briefcase,
   Cake,
   Check,
   CheckCircle2,
@@ -21,6 +20,10 @@ import {
 } from 'lucide-react';
 import { message } from 'antd';
 import { supabase, API_BASE_URL } from '../lib/supabase';
+import ProviderDetailsForm, {
+  emptyProviderDetails,
+  type ProviderDetails,
+} from '../components/ProviderDetailsForm';
 import {
   addEntry,
   fmtTimeAgo,
@@ -560,6 +563,7 @@ interface FullProfile {
   company_name: string | null;
   experience_years: number | null;
   specialties: string[] | null;
+  about: string | null;
   avatar_url: string | null;
   address: string | null;
   balance: number | null;
@@ -583,14 +587,13 @@ function EditModal({
   const [phone, setPhone] = useState(user.phone_number ?? '');
   const [address, setAddress] = useState(user.address ?? '');
   const [birthDate, setBirthDate] = useState('');
-  const [company, setCompany] = useState('');
-  const [experience, setExperience] = useState('');
-  const [specialties, setSpecialties] = useState<string[]>([]);
+  // Sahələr (+ alt sahələr), "haqqında", təcrübə, şirkət — ustanın öz formu ilə eyni
+  const [details, setDetails] = useState<ProviderDetails>(emptyProviderDetails);
+  const { company, experience, specialties, about } = details;
   const [removeAvatar, setRemoveAvatar] = useState(false);
   const [role, setRole] = useState(user.role);
   const [status, setStatus] = useState(initialStatus);
   const [full, setFull] = useState<FullProfile | null>(null);
-  const [categories, setCategories] = useState<{ id: string; label: string }[]>([]);
   const [submitting, setSubmitting] = useState(false);
   // master/superadmin rolları UI-dan dəyişdirilmir (təsadüfi demote qarşısı)
   const isProtectedRole = user.role === 'master' || user.role === 'superadmin';
@@ -598,38 +601,28 @@ function EditModal({
   // Siyahı yalnız əsas sahələri gətirir — tam profil açılanda yüklənir
   useEffect(() => {
     void (async () => {
-      const [{ data: prof }, { data: cats }] = await Promise.all([
-        supabase
-          .from('profiles')
-          .select(
-            'birth_date, company_name, experience_years, specialties, avatar_url, address, balance',
-          )
-          .eq('id', user.id)
-          .maybeSingle(),
-        supabase.from('service_categories').select('id, label').order('sort_order'),
-      ]);
+      const { data: prof } = await supabase
+        .from('profiles')
+        .select(
+          'birth_date, company_name, experience_years, specialties, about, avatar_url, address, balance',
+        )
+        .eq('id', user.id)
+        .maybeSingle();
       const p = (prof ?? null) as FullProfile | null;
       setFull(p);
-      setCategories((cats ?? []) as { id: string; label: string }[]);
       if (p) {
         setBirthDate(p.birth_date ? p.birth_date.slice(0, 10) : '');
-        setCompany(p.company_name ?? '');
-        setExperience(p.experience_years ? String(p.experience_years) : '');
-        setSpecialties(p.specialties ?? []);
+        setDetails({
+          company: p.company_name ?? '',
+          experience: p.experience_years ? String(p.experience_years) : '',
+          specialties: p.specialties ?? [],
+          about: p.about ?? '',
+        });
         setAddress(p.address ?? user.address ?? '');
       }
     })();
   }, [user.id, user.address]);
 
-  const catName = (s: string) => categories.find((c) => c.id === s || c.label === s)?.label;
-  const hasSpecialty = (c: { id: string; label: string }) =>
-    specialties.includes(c.id) || specialties.includes(c.label);
-  const toggleSpecialty = (c: { id: string; label: string }) =>
-    setSpecialties((prev) =>
-      hasSpecialty(c) ? prev.filter((x) => x !== c.id && x !== c.label) : [...prev, c.id],
-    );
-  // Silinmiş kateqoriyalar və ya köhnə mətn dəyərləri — silinə bilsin deyə göstərilir
-  const unknownSpecialties = specialties.filter((s) => !catName(s));
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -647,6 +640,7 @@ function EditModal({
       if (exp !== (full.experience_years ?? 0)) diff.experience_years = exp;
       const before = JSON.stringify([...(full.specialties ?? [])].sort());
       if (JSON.stringify([...specialties].sort()) !== before) diff.specialties = specialties;
+      if (about.trim() !== (full.about ?? '').trim()) diff.about = about.trim() || null;
       if (removeAvatar && full.avatar_url) diff.avatar_url = null;
     }
     if (status !== initialStatus) diff.status = status;
@@ -764,53 +758,12 @@ function EditModal({
               <option value="blocked">Bloklanıb</option>
             </select>
           </Field>
-          <Field label="Şirkət" icon={<Briefcase size={20} />}>
-            <Input hasIcon value={company} onChange={(e) => setCompany(e.target.value)} />
-          </Field>
-          <Field label="Təcrübə (il)" icon={<Briefcase size={20} />}>
-            <Input
-              hasIcon
-              type="number"
-              min={0}
-              max={80}
-              value={experience}
-              onChange={(e) => setExperience(e.target.value)}
-            />
-          </Field>
         </div>
 
-        <div className="mb-4">
-          <p className="mb-1.5 text-sm font-bold text-ink-soft">İxtisaslar (ustanın sahələri)</p>
-          <div className="flex flex-wrap gap-1.5">
-            {categories.map((c) => {
-              const on = hasSpecialty(c);
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => toggleSpecialty(c)}
-                  className={`px-3 py-1.5 rounded-xl text-sm font-bold border transition-all ${
-                    on
-                      ? 'bg-brand-600 text-white border-brand-600'
-                      : 'bg-white text-ink-soft border-border hover:border-brand-300'
-                  }`}
-                >
-                  {c.label}
-                </button>
-              );
-            })}
-            {unknownSpecialties.map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => setSpecialties((prev) => prev.filter((x) => x !== s))}
-                className="px-3 py-1.5 rounded-xl text-sm font-bold border bg-surface-alt text-muted border-border"
-                title="Kateqoriya tapılmadı — silmək üçün basın"
-              >
-                {/^[0-9a-f-]{36}$/i.test(s) ? 'Silinmiş kateqoriya' : s} ✕
-              </button>
-            ))}
-          </div>
+        {/* Ustanın sahələri, alt sahələri, "haqqında", təcrübə, şirkət */}
+        <div className="mb-2 rounded-2xl border border-border p-3">
+          <p className="mb-2 text-xs font-bold text-muted uppercase tracking-wide">Usta məlumatı</p>
+          <ProviderDetailsForm value={details} onChange={setDetails} />
         </div>
 
         <div className="flex gap-3">

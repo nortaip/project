@@ -55,7 +55,7 @@ export default function OpportunitiesPage() {
   const { t } = useTranslation();
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
   const [categories, setCategories] = useState<NamedRow[]>([]);
-  const [subcategories, setSubcategories] = useState<NamedRow[]>([]);
+  const [subcategories, setSubcategories] = useState<(NamedRow & { category_id?: string })[]>([]);
   const [specialties, setSpecialties] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -84,10 +84,10 @@ export default function OpportunitiesPage() {
     (async () => {
       const [{ data: cats }, { data: subs }] = await Promise.all([
         supabase.from('service_categories').select('id,label'),
-        supabase.from('service_subcategories').select('id,label'),
+        supabase.from('service_subcategories').select('id,label,category_id'),
       ]);
       setCategories((cats as NamedRow[]) ?? []);
-      setSubcategories((subs as NamedRow[]) ?? []);
+      setSubcategories((subs as (NamedRow & { category_id?: string })[]) ?? []);
     })();
   }, []);
 
@@ -135,8 +135,19 @@ export default function OpportunitiesPage() {
     const q = search.trim().toLowerCase();
     return opportunities.filter((op) => {
       if (specialties.length > 0) {
-        const catLabel = getCategoryLabel(op.category_id);
-        if (!specialties.includes(catLabel)) return false;
+        // Sahələr ID (mobil, yeni forma) və ya ad (köhnə veb qeydiyyatı) ola bilər;
+        // alt sahə seçən usta həmin kateqoriyanın sifarişlərini görür
+        const keys = [
+          op.category_id,
+          getCategoryLabel(op.category_id),
+          op.subcategory_id ?? '',
+          getSubcategoryLabel(op.subcategory_id ?? ''),
+        ].filter(Boolean);
+        const subParents = new Set(
+          subcategories.filter((sc) => specialties.includes(sc.id)).map((sc) => sc.category_id),
+        );
+        if (!keys.some((k) => specialties.includes(k)) && !subParents.has(op.category_id))
+          return false;
       }
       if (!q) return true;
       const haystack = [
