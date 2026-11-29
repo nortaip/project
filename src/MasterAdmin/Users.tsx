@@ -1,9 +1,13 @@
 import { FormEvent, useEffect, useState } from 'react';
 import {
+  Briefcase,
+  Cake,
   Check,
   CheckCircle2,
   Copy,
   Edit2,
+  MapPin,
+  Wallet,
   Eye,
   EyeOff,
   KeyRound,
@@ -42,6 +46,8 @@ interface UserProfile {
   phone_number: string | null;
   address: string | null;
   status: string | null;
+  /** Hesabın aktivliyi (users.is_active) — blokun əsl mənbəyi */
+  is_active?: boolean | null;
   is_verified: boolean | null;
   balance: number | null;
   // Provider wallet (provider_wallets cədvəlindən)
@@ -202,14 +208,15 @@ export default function Users() {
         if (rerror) throw rerror;
       }
 
-      // Digər sahələr — direct UPDATE
+      // Digər sahələr — server funksiyası: giriş e-poçtu/telefonu da yenilənir,
+      // status real bloka bağlıdır, balans dəyişdirilmir, audit log yazılır
       const { role: _omit, ...rest } = updates;
       void _omit;
       if (Object.keys(rest).length > 0) {
-        const { error } = await supabase
-          .from('profiles')
-          .update(rest)
-          .eq('id', editing.id);
+        const { error } = await supabase.rpc('admin_update_user', {
+          p_user_id: editing.id,
+          p_data: rest,
+        });
         if (error) throw error;
       }
 
@@ -217,7 +224,7 @@ export default function Users() {
       setEditing(null);
       await load();
     } catch (e) {
-      message.error(`Xəta: ${e instanceof Error ? e.message : String(e)}`);
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -331,21 +338,18 @@ export default function Users() {
     {
       key: 'status',
       header: 'Status',
-      cell: (u) => (
-        <span
-          className={`text-xs font-bold px-2 py-0.5 rounded-md ${
-            u.status === 'active'
-              ? 'bg-success/10 text-success'
-              : u.status === 'banned'
-              ? 'bg-danger/10 text-danger'
-              : 'bg-muted/10 text-muted'
-          }`}
-        >
-          {u.status ?? '—'}
-        </span>
-      ),
+      cell: (u) =>
+        u.is_active === false ? (
+          <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-danger/10 text-danger">
+            Bloklanıb
+          </span>
+        ) : (
+          <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-success/10 text-success">
+            Aktiv
+          </span>
+        ),
       sortable: true,
-      sortAccessor: (u) => u.status ?? '',
+      sortAccessor: (u) => (u.is_active === false ? 'blocked' : 'active'),
       width: '100px',
       hideOnMobile: true,
     },
@@ -407,11 +411,12 @@ export default function Users() {
       cell: (u) =>
         u.created_at ? (
           <span className="text-xs text-muted">
-            {new Date(u.created_at).toLocaleDateString('az', {
-              day: '2-digit',
-              month: 'short',
-              year: 'numeric',
-            })}
+            {(() => {
+              // 29.11.2026 — brauzerin dil paketindən asılı deyil ("M11" çıxmır)
+              const d = new Date(u.created_at);
+              const p2 = (n: number) => String(n).padStart(2, '0');
+              return `${p2(d.getDate())}.${p2(d.getMonth() + 1)}.${d.getFullYear()}`;
+            })()}
           </span>
         ) : (
           <span className="text-muted">—</span>
@@ -548,6 +553,18 @@ function RoleBadge({ role }: { role: string }) {
   );
 }
 
+type EditPayload = Partial<UserProfile> & Record<string, unknown>;
+
+interface FullProfile {
+  birth_date: string | null;
+  company_name: string | null;
+  experience_years: number | null;
+  specialties: string[] | null;
+  avatar_url: string | null;
+  address: string | null;
+  balance: number | null;
+}
+
 function EditModal({
   user,
   onClose,
@@ -555,98 +572,247 @@ function EditModal({
 }: {
   user: UserProfile;
   onClose: () => void;
-  onSave: (data: Partial<UserProfile>) => Promise<void>;
+  onSave: (data: EditPayload) => Promise<void>;
 }) {
   // UUID-yə bənzəyən ad-ları boş göstər (köhnə handle_new_user bug-ından qalan)
-  const initialName =
-    user.name && user.name !== user.id ? user.name : '';
+  const initialName = user.name && user.name !== user.id ? user.name : '';
+  const initialEmail = user.email ?? user.auth_email ?? '';
+  const initialStatus = user.is_active === false ? 'blocked' : 'active';
   const [name, setName] = useState(initialName);
-  const [email, setEmail] = useState(user.email ?? user.auth_email ?? '');
+  const [email, setEmail] = useState(initialEmail);
   const [phone, setPhone] = useState(user.phone_number ?? '');
+  const [address, setAddress] = useState(user.address ?? '');
+  const [birthDate, setBirthDate] = useState('');
+  const [company, setCompany] = useState('');
+  const [experience, setExperience] = useState('');
+  const [specialties, setSpecialties] = useState<string[]>([]);
+  const [removeAvatar, setRemoveAvatar] = useState(false);
   const [role, setRole] = useState(user.role);
-  const [status, setStatus] = useState(user.status ?? 'active');
+  const [status, setStatus] = useState(initialStatus);
+  const [full, setFull] = useState<FullProfile | null>(null);
+  const [categories, setCategories] = useState<{ id: string; label: string }[]>([]);
   const [submitting, setSubmitting] = useState(false);
   // master/superadmin rolları UI-dan dəyişdirilmir (təsadüfi demote qarşısı)
   const isProtectedRole = user.role === 'master' || user.role === 'superadmin';
 
+  // Siyahı yalnız əsas sahələri gətirir — tam profil açılanda yüklənir
+  useEffect(() => {
+    void (async () => {
+      const [{ data: prof }, { data: cats }] = await Promise.all([
+        supabase
+          .from('profiles')
+          .select(
+            'birth_date, company_name, experience_years, specialties, avatar_url, address, balance',
+          )
+          .eq('id', user.id)
+          .maybeSingle(),
+        supabase.from('service_categories').select('id, label').order('sort_order'),
+      ]);
+      const p = (prof ?? null) as FullProfile | null;
+      setFull(p);
+      setCategories((cats ?? []) as { id: string; label: string }[]);
+      if (p) {
+        setBirthDate(p.birth_date ? p.birth_date.slice(0, 10) : '');
+        setCompany(p.company_name ?? '');
+        setExperience(p.experience_years ? String(p.experience_years) : '');
+        setSpecialties(p.specialties ?? []);
+        setAddress(p.address ?? user.address ?? '');
+      }
+    })();
+  }, [user.id, user.address]);
+
+  const catName = (s: string) => categories.find((c) => c.id === s || c.label === s)?.label;
+  const hasSpecialty = (c: { id: string; label: string }) =>
+    specialties.includes(c.id) || specialties.includes(c.label);
+  const toggleSpecialty = (c: { id: string; label: string }) =>
+    setSpecialties((prev) =>
+      hasSpecialty(c) ? prev.filter((x) => x !== c.id && x !== c.label) : [...prev, c.id],
+    );
+  // Silinmiş kateqoriyalar və ya köhnə mətn dəyərləri — silinə bilsin deyə göstərilir
+  const unknownSpecialties = specialties.filter((s) => !catName(s));
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    // Yalnız dəyişən sahələr göndərilir
+    const diff: EditPayload = {};
+    if (name.trim() !== initialName) diff.name = name.trim();
+    if (email.trim().toLowerCase() !== initialEmail.toLowerCase()) diff.email = email.trim() || null;
+    if (phone.trim() !== (user.phone_number ?? '')) diff.phone = phone.trim() || null;
+    if (full) {
+      if (address.trim() !== (full.address ?? '')) diff.address = address.trim() || null;
+      if (birthDate !== (full.birth_date ? full.birth_date.slice(0, 10) : ''))
+        diff.birth_date = birthDate || null;
+      if (company.trim() !== (full.company_name ?? '')) diff.company_name = company.trim() || null;
+      const exp = experience.trim() === '' ? 0 : Number(experience);
+      if (exp !== (full.experience_years ?? 0)) diff.experience_years = exp;
+      const before = JSON.stringify([...(full.specialties ?? [])].sort());
+      if (JSON.stringify([...specialties].sort()) !== before) diff.specialties = specialties;
+      if (removeAvatar && full.avatar_url) diff.avatar_url = null;
+    }
+    if (status !== initialStatus) diff.status = status;
+    if (role !== user.role) diff.role = role;
+    if (Object.keys(diff).length === 0) {
+      onClose();
+      return;
+    }
     setSubmitting(true);
     try {
-      await onSave({
-        name: name.trim(),
-        email: email.trim() || null,
-        phone_number: phone.trim() || null,
-        role,
-        status,
-      });
+      await onSave(diff);
     } finally {
       setSubmitting(false);
     }
   };
 
+  const selectCls =
+    'w-full pl-12 pr-4 py-4 rounded-2xl bg-surface-alt border-[1.5px] border-border focus:border-brand-600 outline-none text-[15px] font-medium text-ink disabled:opacity-60 disabled:cursor-not-allowed';
+
   return (
-    <ModalShell title="İstifadəçini redaktə et" onClose={onClose}>
+    <ModalShell title="İstifadəçini redaktə et" onClose={onClose} wide>
       <form onSubmit={handleSubmit}>
-        <Field label="Ad Soyad" icon={<UserCog size={20} />}>
-          <Input
-            hasIcon
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </Field>
-        <Field label="Email" icon={<Mail size={20} />}>
-          <Input
-            hasIcon
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </Field>
-        <Field label="Telefon" icon={<Phone size={20} />}>
-          <Input
-            hasIcon
-            type="tel"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-          />
-        </Field>
-        <Field
-          label="Rol"
-          hint={
-            isProtectedRole
-              ? 'master/superadmin rolu UI-dan dəyişdirilə bilməz'
-              : 'Dəyişiklik audit log-a yazılır'
-          }
-          icon={<ShieldCheck size={20} />}
-        >
-          <select
-            value={role}
-            onChange={(e) => setRole(e.target.value)}
-            disabled={isProtectedRole}
-            className="w-full pl-12 pr-4 py-4 rounded-2xl bg-surface-alt border-[1.5px] border-border focus:border-brand-600 outline-none text-[15px] font-medium text-ink disabled:opacity-60 disabled:cursor-not-allowed"
+        {/* Şəkil + balans (yalnız baxış) */}
+        <div className="flex items-center gap-3 mb-4 p-3 rounded-2xl bg-surface-alt">
+          {full?.avatar_url && !removeAvatar ? (
+            <img src={full.avatar_url} alt="" className="w-14 h-14 rounded-2xl object-cover" />
+          ) : (
+            <div className="w-14 h-14 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center font-extrabold text-xl">
+              {(name || email || '?')[0]?.toUpperCase()}
+            </div>
+          )}
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-bold text-ink flex items-center gap-1.5">
+              <Wallet size={14} className="text-muted" /> Balans:{' '}
+              {Number(full?.balance ?? user.balance ?? 0).toFixed(2)} ₼
+            </p>
+            <p className="text-xs text-muted">
+              Balans buradan dəyişdirilmir — Nağdlaşdırma bölməsindəki balans əməliyyatları ilə.
+            </p>
+          </div>
+          {full?.avatar_url && (
+            <button
+              type="button"
+              onClick={() => setRemoveAvatar((v) => !v)}
+              className={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border ${
+                removeAvatar
+                  ? 'bg-danger/10 text-danger border-danger/30'
+                  : 'bg-white text-ink-soft border-border hover:border-danger/40'
+              }`}
+            >
+              {removeAvatar ? 'Şəkil silinəcək ✓' : 'Şəkli sil'}
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
+          <Field label="Ad Soyad" icon={<UserCog size={20} />}>
+            <Input hasIcon value={name} onChange={(e) => setName(e.target.value)} />
+          </Field>
+          <Field label="E-poçt" hint="Giriş e-poçtu da dəyişir" icon={<Mail size={20} />}>
+            <Input hasIcon type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </Field>
+          <Field label="Telefon" hint="Giriş telefonu da dəyişir" icon={<Phone size={20} />}>
+            <Input
+              hasIcon
+              type="tel"
+              placeholder="+994 50 123 45 67"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+            />
+          </Field>
+          <Field label="Doğum tarixi" icon={<Cake size={20} />}>
+            <Input
+              hasIcon
+              type="date"
+              value={birthDate}
+              max={new Date().toISOString().slice(0, 10)}
+              onChange={(e) => setBirthDate(e.target.value)}
+            />
+          </Field>
+          <Field label="Ünvan" icon={<MapPin size={20} />} className="sm:col-span-2">
+            <Input hasIcon value={address} onChange={(e) => setAddress(e.target.value)} />
+          </Field>
+          <Field
+            label="Rol"
+            hint={
+              isProtectedRole
+                ? 'master/superadmin rolu UI-dan dəyişdirilə bilməz'
+                : 'Dəyişiklik audit log-a yazılır'
+            }
+            icon={<ShieldCheck size={20} />}
           >
-            {(ROLE_OPTIONS.includes(user.role)
-              ? ROLE_OPTIONS
-              : [user.role, ...ROLE_OPTIONS]
-            ).map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
+            <select
+              value={role}
+              onChange={(e) => setRole(e.target.value)}
+              disabled={isProtectedRole}
+              className={selectCls}
+            >
+              {(ROLE_OPTIONS.includes(user.role) ? ROLE_OPTIONS : [user.role, ...ROLE_OPTIONS]).map(
+                (r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ),
+              )}
+            </select>
+          </Field>
+          <Field
+            label="Status"
+            hint={status === 'blocked' ? 'Bloklanan hesab daxil ola və işləyə bilmir' : undefined}
+            icon={<Check size={20} />}
+          >
+            <select value={status} onChange={(e) => setStatus(e.target.value)} className={selectCls}>
+              <option value="active">Aktiv</option>
+              <option value="blocked">Bloklanıb</option>
+            </select>
+          </Field>
+          <Field label="Şirkət" icon={<Briefcase size={20} />}>
+            <Input hasIcon value={company} onChange={(e) => setCompany(e.target.value)} />
+          </Field>
+          <Field label="Təcrübə (il)" icon={<Briefcase size={20} />}>
+            <Input
+              hasIcon
+              type="number"
+              min={0}
+              max={80}
+              value={experience}
+              onChange={(e) => setExperience(e.target.value)}
+            />
+          </Field>
+        </div>
+
+        <div className="mb-4">
+          <p className="mb-1.5 text-sm font-bold text-ink-soft">İxtisaslar (ustanın sahələri)</p>
+          <div className="flex flex-wrap gap-1.5">
+            {categories.map((c) => {
+              const on = hasSpecialty(c);
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => toggleSpecialty(c)}
+                  className={`px-3 py-1.5 rounded-xl text-sm font-bold border transition-all ${
+                    on
+                      ? 'bg-brand-600 text-white border-brand-600'
+                      : 'bg-white text-ink-soft border-border hover:border-brand-300'
+                  }`}
+                >
+                  {c.label}
+                </button>
+              );
+            })}
+            {unknownSpecialties.map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setSpecialties((prev) => prev.filter((x) => x !== s))}
+                className="px-3 py-1.5 rounded-xl text-sm font-bold border bg-surface-alt text-muted border-border"
+                title="Kateqoriya tapılmadı — silmək üçün basın"
+              >
+                {/^[0-9a-f-]{36}$/i.test(s) ? 'Silinmiş kateqoriya' : s} ✕
+              </button>
             ))}
-          </select>
-        </Field>
-        <Field label="Status">
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-            className="w-full px-4 py-4 rounded-2xl bg-surface-alt border-[1.5px] border-border focus:border-brand-600 outline-none text-[15px] font-medium text-ink"
-          >
-            <option value="active">Active</option>
-            <option value="banned">Banned</option>
-            <option value="suspended">Suspended</option>
-          </select>
-        </Field>
+          </div>
+        </div>
+
         <div className="flex gap-3">
           <Button
             type="button"
@@ -658,13 +824,7 @@ function EditModal({
           >
             Ləğv
           </Button>
-          <Button
-            type="submit"
-            variant="primary"
-            size="lg"
-            fullWidth
-            loading={submitting}
-          >
+          <Button type="submit" variant="primary" size="lg" fullWidth loading={submitting}>
             Yadda saxla
           </Button>
         </div>
@@ -868,10 +1028,12 @@ function ModalShell({
   title,
   onClose,
   children,
+  wide = false,
 }: {
   title: string;
   onClose: () => void;
   children: React.ReactNode;
+  wide?: boolean;
 }) {
   return (
     <div
@@ -881,7 +1043,7 @@ function ModalShell({
       <Card
         variant="elevated"
         padding="lg"
-        className="w-full sm:max-w-md max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl animate-slide-up"
+        className={`w-full ${wide ? 'sm:max-w-2xl' : 'sm:max-w-md'} max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl animate-slide-up`}
       >
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-extrabold text-ink">{title}</h2>
