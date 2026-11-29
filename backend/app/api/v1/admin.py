@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import uuid
+from datetime import date
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -22,6 +24,7 @@ from app.api.deps import require_roles
 from app.core.cache import invalidate
 from app.db.session import get_db, redis
 from app.models.user import User
+from app.services.identity import normalize_phone, phone_tail
 from app.services.lifecycle import set_opportunity_status
 from app.services.money import MoneyError, release_offer
 from app.services.notify import (
@@ -917,6 +920,190 @@ async def svc_set_user_role(
          "o": target.profile_role or target.user_role},
     )
     await db.commit()
+
+
+# ── İstifadəçi məlumatlarının admin tərəfindən redaktəsi ─────────
+_USER_EDITABLE = {
+    "name", "email", "phone", "address", "birth_date", "company_name",
+    "experience_years", "specialties", "status", "avatar_url",
+}
+# Pul sahələri yalnız ayrıca balans əməliyyatları ilə (ledger + audit) dəyişir
+_USER_MONEY = {"balance", "bonus_balance", "total_bonus_earned", "wallet_balance",
+               "locked_balance", "total_earned"}
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def _opt_text(v, field: str, max_len: int) -> str | None:
+    if v is None:
+        return None
+    if not isinstance(v, str):
+        raise AdminError(400, f"{field}: mətn olmalıdır")
+    v = v.strip()
+    if len(v) > max_len:
+        raise AdminError(400, f"{field}: ən çox {max_len} simvol")
+    return v or None
+
+
+async def svc_update_user(db: AsyncSession, *, admin: User, user_id, data) -> dict:
+    """admin_update_user: ad, e-poçt, telefon, ünvan, doğum tarixi, şirkət,
+    təcrübə, ixtisaslar, profil şəkli, status. Balans dəyişdirilmir.
+
+    E-poçt / telefon həm `users`-də (giriş), həm `profiles`-də yenilənir —
+    əvvəl panel yalnız profili dəyişirdi, istifadəçi köhnə e-poçtla daxil
+    olurdu. Status `users.is_active`-ə bağlıdır: bloklanan hesab daxil ola
+    və tokeni ilə işləyə bilmir (əvvəl "banned" yalnız yazı idi).
+    """
+    if not isinstance(data, dict) or not data:
+        raise AdminError(400, "Dəyişiklik yoxdur")
+    money = sorted(set(data) & _USER_MONEY)
+    if money:
+        raise AdminError(400, "Balans buradan dəyişdirilmir")
+    unknown = sorted(set(data) - _USER_EDITABLE)
+    if unknown:
+        raise AdminError(400, f"Bu sahə dəyişdirilə bilməz: {', '.join(unknown)}")
+    t = (await db.execute(
+        text("select u.id, u.email, u.phone, u.role as user_role, u.is_active,"
+             "       p.role as profile_role, p.name, p.status, p.phone_number"
+             "  from users u left join profiles p on p.id = u.id"
+             " where u.id = cast(:id as uuid) for update of u"),
+        {"id": str(user_id)})).first()
+    if t is None:
+        raise AdminError(404, "İstifadəçi tapılmadı")
+    if (t.user_role or "") in ("master", "superadmin") and admin.role != "superadmin":
+        raise AdminError(403, "master/superadmin hesabını yalnız superadmin dəyişə bilər")
+
+    prof: dict = {}
+    usr: dict = {}
+    changes: dict = {}
+
+    if "name" in data:
+        name = _opt_text(data["name"], "Ad", 120)
+        if not name:
+            raise AdminError(400, "Ad boş ola bilməz")
+        prof["name"] = name
+        changes["name"] = name
+
+    new_email = t.email
+    if "email" in data:
+        email = _opt_text(data["email"], "E-poçt", 320)
+        email = email.lower() if email else None
+        if email and not _EMAIL_RE.match(email):
+            raise AdminError(400, "E-poçt yanlışdır")
+        if email and email != (t.email or ""):
+            taken = (await db.execute(
+                text("select 1 from users where lower(email) = :e and id <> :id"),
+                {"e": email, "id": t.id})).first()
+            if taken:
+                raise AdminError(409, "Bu e-poçt başqa hesabda istifadə olunur")
+        new_email = email
+        usr["email"] = email
+        prof["email"] = email
+        changes["email"] = email
+
+    new_phone = t.phone
+    if "phone" in data:
+        raw = _opt_text(data["phone"], "Telefon", 32)
+        phone = normalize_phone(raw) if raw else None
+        if raw and phone is None:
+            raise AdminError(400, "Telefon nömrəsi yanlışdır")
+        if phone and phone_tail(phone) != phone_tail(t.phone or t.phone_number or ""):
+            taken = (await db.execute(
+                text("select 1 from users where id <> :id and right(regexp_replace("
+                     "coalesce(phone, ''), '\\D', '', 'g'), 9) = :t"
+                     " union all select 1 from profiles where id <> :id and"
+                     " right(regexp_replace(coalesce(phone_number, ''), '\\D', '', 'g'), 9) = :t"
+                     " limit 1"),
+                {"id": t.id, "t": phone_tail(phone)})).first()
+            if taken:
+                raise AdminError(409, "Bu telefon başqa hesabda istifadə olunur")
+        new_phone = phone
+        usr["phone"] = phone
+        prof["phone_number"] = f"+{phone}" if phone else None
+        changes["phone"] = prof["phone_number"]
+
+    if not new_email and not new_phone:
+        raise AdminError(400, "Hesabda ən azı e-poçt və ya telefon qalmalıdır (giriş üçün)")
+
+    for key, field, limit in (("address", "Ünvan", 300), ("company_name", "Şirkət", 120)):
+        if key in data:
+            prof[key] = _opt_text(data[key], field, limit)
+            changes[key] = prof[key]
+
+    if "birth_date" in data:
+        bd = data["birth_date"]
+        if bd in (None, ""):
+            prof["birth_date"] = None
+        else:
+            try:
+                d = date.fromisoformat(str(bd)[:10])
+            except ValueError:
+                raise AdminError(400, "Doğum tarixi yanlışdır (İİİİ-AA-GG)") from None
+            if d.year < 1900 or d > date.today():
+                raise AdminError(400, "Doğum tarixi yanlışdır")
+            prof["birth_date"] = d
+        changes["birth_date"] = str(prof["birth_date"]) if prof["birth_date"] else None
+
+    if "experience_years" in data:
+        ev = data["experience_years"]
+        if ev in (None, ""):
+            prof["experience_years"] = 0
+        else:
+            try:
+                ev = int(ev)
+            except (TypeError, ValueError):
+                raise AdminError(400, "Təcrübə il ilə rəqəm olmalıdır") from None
+            if not 0 <= ev <= 80:
+                raise AdminError(400, "Təcrübə 0–80 il ola bilər")
+            prof["experience_years"] = ev
+        changes["experience_years"] = prof["experience_years"]
+
+    if "specialties" in data:
+        sp = data["specialties"] or []
+        if not isinstance(sp, list) or len(sp) > 30 or not all(
+                isinstance(x, str) and 0 < len(x.strip()) <= 100 for x in sp):
+            raise AdminError(400, "İxtisaslar siyahısı yanlışdır")
+        prof["specialties"] = list(dict.fromkeys(x.strip() for x in sp))
+        changes["specialties"] = prof["specialties"]
+
+    if "avatar_url" in data:
+        av = _opt_text(data["avatar_url"], "Şəkil", 1000)
+        if av and not av.startswith(("http://", "https://")):
+            raise AdminError(400, "Şəkil linki yanlışdır")
+        prof["avatar_url"] = av
+        changes["avatar_url"] = av
+
+    if "status" in data:
+        st = data["status"]
+        if st not in ("active", "blocked"):
+            raise AdminError(400, "Status: active və ya blocked")
+        if st == "blocked" and t.id == admin.id:
+            raise AdminError(400, "Özünüzü bloklaya bilməzsiniz")
+        prof["status"] = st
+        usr["is_active"] = st == "active"
+        changes["status"] = st
+
+    if data.get("status") == "blocked":
+        # Bloklanan usta xəritədən çıxsın. Ayrıca yazılır: is_online dəyişəndə
+        # trigger profiles.status-u 'online/offline' edir (köhnə sistemdən);
+        # blokun əsl mənbəyi users.is_active-dir.
+        await db.execute(text("update profiles set is_online = false where id = :id"),
+                         {"id": t.id})
+
+    if prof:
+        cols = ", ".join(f"{k} = :{k}" for k in prof)
+        await db.execute(text(f"update profiles set {cols}, updated_at = now() where id = :id"),
+                         {**prof, "id": t.id})
+    if usr:
+        cols = ", ".join(f"{k} = :{k}" for k in usr)
+        await db.execute(text(f"update users set {cols}, updated_at = now() where id = :id"),
+                         {**usr, "id": t.id})
+    await db.execute(
+        text("insert into audit_log (actor_id, action, target_type, target_id, payload)"
+             " values (:a, 'user_update', 'user', :t, cast(:p as jsonb))"),
+        {"a": admin.id, "t": str(t.id), "p": json.dumps(changes, ensure_ascii=False)},
+    )
+    await db.commit()
+    return {"ok": True, "changed": sorted(changes)}
 
 
 @router.delete("/users/{user_id}")

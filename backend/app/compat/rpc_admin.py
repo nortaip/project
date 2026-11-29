@@ -240,6 +240,14 @@ async def admin_set_user_role(a: AdminCtx, p_target_user_id, p_new_role):
         role=_text(p_new_role))
 
 
+@rpc("admin_update_user", admin=True)
+@_db_admin
+async def admin_update_user(a: AdminCtx, p_user_id, p_data):
+    """İstifadəçi məlumatları (balansdan başqa) — {ok, changed}."""
+    return await svc.svc_update_user(a.db, admin=a.admin, user_id=_uuid(p_user_id),
+                                     data=p_data)
+
+
 @rpc("admin_delete_user", admin=True)
 @_db_admin
 async def admin_delete_user(a: AdminCtx, p_user_id):

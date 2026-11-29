@@ -111,6 +111,7 @@ _RPC_LABELS: dict[str, str] = {
     "admin_credit_bonus": "Admin: bonus",
     "admin_set_user_role": "Admin: rol dəyişikliyi",
     "admin_delete_user": "Admin: istifadəçinin silinməsi",
+    "admin_update_user": "Admin: istifadəçi məlumatlarının dəyişməsi",
     "admin_approve_provider_request": "Admin: usta müraciətinin təsdiqi",
     "admin_reject_provider_request": "Admin: usta müraciətinin rəddi",
     "admin_approve_brigade_application": "Admin: briqada müraciətinin təsdiqi",
