@@ -221,12 +221,10 @@ function KycRow({
   onReject: () => void;
   onPreview: (url: string) => void;
 }) {
-  const dt = new Date(row.created_at).toLocaleString('az', {
-    day: '2-digit',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  // 27.11.2026 09:31 — brauzerin dil paketindən asılı deyil ("M11" çıxmır)
+  const d = new Date(row.created_at);
+  const p2 = (n: number) => String(n).padStart(2, '0');
+  const dt = `${p2(d.getDate())}.${p2(d.getMonth() + 1)}.${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
 
   return (
     <Card variant="default" padding="md">
@@ -314,6 +312,27 @@ function KycRow({
             </Button>
           </div>
         )}
+        {/* Qərar verildikdən sonra da dəyişmək olar (server buna icazə verir) */}
+        {row.status === 'approved' && (
+          <div className="flex flex-col gap-2 shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              leftIcon={<X size={14} />}
+              onClick={onReject}
+              className="text-danger border-danger/30 hover:bg-danger/5"
+            >
+              Təsdiqi geri al
+            </Button>
+          </div>
+        )}
+        {row.status === 'rejected' && (
+          <div className="flex flex-col gap-2 shrink-0">
+            <Button variant="outline" size="sm" leftIcon={<Check size={14} />} onClick={onApprove}>
+              Yenidən təsdiqlə
+            </Button>
+          </div>
+        )}
       </div>
     </Card>
   );
@@ -384,6 +403,9 @@ function DecisionModal({
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const isApprove = action === 'approve';
+  // Artıq təsdiqlənmiş KYC-nin geri alınması / rədd edilmişin yenidən təsdiqi
+  const isRevoke = !isApprove && row.status === 'approved';
+  const isReapprove = isApprove && row.status === 'rejected';
 
   const handleSubmit = async () => {
     if (!isApprove && !note.trim()) {
@@ -399,7 +421,9 @@ function DecisionModal({
         p_notes: isApprove ? note.trim() || null : null,
       });
       if (error) throw error;
-      message.success(isApprove ? 'Kimlik təsdiqləndi' : 'İmtina edildi');
+      message.success(
+        isApprove ? 'Kimlik təsdiqləndi' : isRevoke ? 'Təsdiq geri alındı' : 'İmtina edildi',
+      );
       void refreshAdminAlerts();
       onDone();
     } catch (e) {
@@ -416,10 +440,23 @@ function DecisionModal({
     >
       <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-card-lg max-h-[92vh] overflow-y-auto animate-slide-up p-5">
         <h2 className="text-lg font-extrabold text-ink mb-2">
-          {isApprove ? 'Kimliyi təsdiqlə' : 'Yoxlamanı imtina et'}
+          {isRevoke
+            ? 'Təsdiqi geri al'
+            : isReapprove
+              ? 'Yenidən təsdiqlə'
+              : isApprove
+                ? 'Kimliyi təsdiqlə'
+                : 'Yoxlamanı imtina et'}
         </h2>
         <p className="text-sm text-muted mb-4">
-          {isApprove ? (
+          {isRevoke ? (
+            <>
+              <span className="font-bold text-ink">{row.provider_name ?? '—'}</span> artıq
+              təsdiqlənib. Geri alsanız təsdiqli nişanı götürüləcək, usta yeni sifarişlərə
+              təklif verə bilməyəcək və ona səbəb ilə bildiriş gedəcək. Usta sənədlərini
+              yenidən göndərə bilər.
+            </>
+          ) : isApprove ? (
             <>
               <span className="font-bold text-ink">{row.provider_name ?? '—'}</span> təsdiqli nişanı alacaq.
             </>
@@ -447,7 +484,7 @@ function DecisionModal({
             loading={submitting}
             onClick={handleSubmit}
           >
-            {isApprove ? 'Təsdiqlə' : 'İmtina et'}
+            {isApprove ? 'Təsdiqlə' : isRevoke ? 'Təsdiqi geri al' : 'İmtina et'}
           </Button>
         </div>
       </div>
