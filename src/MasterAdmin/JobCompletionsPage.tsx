@@ -57,19 +57,25 @@ export default function JobCompletionsPage() {
   async function loadPending() {
     try {
       setLoading(true);
-      // Embed (FK-hint) sorğuları kövrəkdir — 3 sadə sorğu ilə yığırıq:
-      // 1) gözləyən təkliflər, 2) sifariş başlıqları, 3) usta profilləri
-      const { data, error: err } = await supabase
-        .from('opportunities_offers')
-        .select(
-          'id, offer_amount, completion_photos, customer_signature_url,' +
-          ' created_at, payout_status, opportunity_id, provider_id, payment_method'
-        )
-        .eq('payout_status', 'pending_review')
-        .order('created_at', { ascending: false });
-
-      if (err) throw err;
-      const rows = data || [];
+      // Növbə serverdən: təklifi növbədə olanlar VƏ statusu "təsdiq gözləyir"
+      // olan sifarişlərin təklifləri — heç bir iş gizlənmir.
+      // Sonra 3 sadə sorğu: 1) təkliflər, 2) sifariş başlıqları, 3) usta profilləri
+      const { data: queueIds, error: qErr } = await supabase.rpc('admin_review_queue');
+      if (qErr) throw qErr;
+      const ids = (queueIds as string[] | null) ?? [];
+      let rows: any[] = [];
+      if (ids.length > 0) {
+        const { data, error: err } = await supabase
+          .from('opportunities_offers')
+          .select(
+            'id, offer_amount, completion_photos, customer_signature_url,' +
+              ' created_at, payout_status, opportunity_id, provider_id, payment_method',
+          )
+          .in('id', ids)
+          .order('created_at', { ascending: false });
+        if (err) throw err;
+        rows = data || [];
+      }
 
       const oppIds = Array.from(
         new Set(rows.map((r: any) => r.opportunity_id).filter(Boolean)),
@@ -259,24 +265,13 @@ export default function JobCompletionsPage() {
     try {
       setDetail({ ...detail, isRejecting: true });
 
-      // Offer-in payout statusunu rejected et
-      const { error: updateErr } = await supabase
-        .from('opportunities_offers')
-        .update({ payout_status: 'rejected' })
-        .eq('id', item.id);
-      if (updateErr) throw updateErr;
-
-      // Provayderə bildiriş göndər
-      if (item.provider_id) {
-        const { error: notifErr } = await supabase.from('notifications').insert({
-          user_id: item.provider_id,
-          type: 'completion_rejected',
-          title: 'Tamamlama qəbul edilmədi',
-          body: reason,
-          related_id: item.id,
-        });
-        if (notifErr) throw notifErr;
-      }
+      // Server: təklif rədd olunur, iş ustaya qaytarılır ("davam edir"),
+      // ustaya səbəb, müştəriyə xəbər gedir
+      const { error: rejErr } = await supabase.rpc('admin_reject_completion', {
+        p_offer_id: item.id,
+        p_reason: reason,
+      });
+      if (rejErr) throw rejErr;
 
       setDetail(null);
       await loadPending();
