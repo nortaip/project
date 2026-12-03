@@ -1023,6 +1023,23 @@ async def open_conversation(
             raise OpError("Qarşı tərəf (peer) göstərilməyib", 400)
     else:
         customer, provider = opp.created_by, caller_id
+        # Usta yalnız təklif verdiyi (və ya briqada kimi təyin olunduğu)
+        # sifariş üzrə söhbət aça bilər; köhnə söhbət varsa oxumaq üçün açılır
+        existing = (await db.execute(text(
+            "select id from conversations where opportunity_id = :opp"
+            " and customer_id = :c and provider_id = :p"),
+            {"opp": opportunity_id, "c": customer, "p": provider})).first()
+        if existing is not None:
+            return existing.id
+        involved = (await db.execute(text(
+            "select exists(select 1 from opportunities_offers"
+            "               where opportunity_id = :opp and provider_id = :p)"
+            "    or exists(select 1 from brigade_assignments ba"
+            "               join brigade_members bm on bm.id = ba.member_id"
+            "              where ba.source_id = cast(:opp as text) and bm.profile_id = :p)"),
+            {"opp": opportunity_id, "p": provider})).scalar()
+        if not involved:
+            raise OpError("Müştəriyə yazmaq üçün əvvəlcə təklif göndərin", 403)
     row = (
         await db.execute(
             text(

@@ -736,6 +736,14 @@ async def main() -> None:
         r = await rpc("open_conversation", {"p_opportunity_id": opp1, "p_peer_id": cust2}, ah)
         check("provayder açır (peer nəzərə alınmır) → eyni söhbət",
               r.status_code == 200 and r.json() == conv, r.text)
+        has_offer = await one("select count(*) as n from opportunities_offers"
+                              " where opportunity_id=:o and provider_id=:p", o=opp1, p=pb)
+        if not has_offer.n:
+            r = await rpc("open_conversation", {"p_opportunity_id": opp1, "p_peer_id": pa}, bh)
+            check("təklifi olmayan usta müştəriyə söhbət aça bilmir → 400",
+                  r.status_code == 400 and "təklif" in r.json()["message"], r.text)
+            await run("insert into opportunities_offers (opportunity_id, provider_id,"
+                        " offer_amount, status) values (:o, :p, 10, 'pending')", o=opp1, p=pb)
         r = await rpc("open_conversation", {"p_opportunity_id": opp1, "p_peer_id": pa}, bh)
         cv2 = await one("select customer_id, provider_id from conversations"
                         " where id=:i", i=r.json())

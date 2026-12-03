@@ -30,6 +30,7 @@ language sql stable as $$
 $$;
 
 -- ── Yeni sifariş → uyğun ixtisaslı ONLAYN ustalar ─────────────────
+-- (sonrakı variant: db/order_create_fix.sql — miqrasiya 0021)
 create or replace function public.ellit_n_new_opportunity() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare

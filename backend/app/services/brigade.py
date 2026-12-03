@@ -66,7 +66,7 @@ async def _audit(
 
 async def _insert_notice(
     db: AsyncSession, *, user_id, title: str, body: str, kind: str,
-    related_id: str, link: str | None = None, ntype: str = "info",
+    related_id: str, link: str | None = None, ntype: str | None = None,
 ) -> Notice:
     """notifications sətri (kind/link sütunları ilə) + dispatch tuple-u."""
     await db.execute(
@@ -74,7 +74,8 @@ async def _insert_notice(
             "insert into notifications (user_id, type, title, body, kind,"
             " related_id, link) values (:u, :t, :ti, :b, :k, :r, :l)"
         ),
-        {"u": user_id, "t": ntype, "ti": title, "b": body, "k": kind,
+        # type boşdursa kind götürülür — mobil yönləndirmə type-a baxır
+        {"u": user_id, "t": ntype or kind, "ti": title, "b": body, "k": kind,
          "r": related_id, "l": link},
     )
     return (str(user_id), title, body, {"kind": kind, "related_id": related_id})

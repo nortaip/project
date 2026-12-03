@@ -19,7 +19,7 @@ interface WonOffer {
   id: string;
   offer_amount: number;
   created_at: string;
-  opportunity: { title: string; location: string | null } | null;
+  opportunity: { title: string; location: string | null; completed_at: string | null } | null;
   provider_reviews: { rating: number; comment: string }[] | null;
 }
 
@@ -38,7 +38,7 @@ export default function WonPage() {
           id,
           offer_amount,
           created_at,
-          opportunity:opportunities!fk_opportunity(title, location),
+          opportunity:opportunities!fk_opportunity(title, location, completed_at),
           provider_reviews(rating, comment)
         `,
       )
@@ -150,11 +150,12 @@ function WonCard({ offer }: { offer: WonOffer }) {
         )}
         <span className="inline-flex items-center gap-1">
           <Calendar size={12} />
-          {new Date(offer.created_at).toLocaleDateString('az-AZ', {
-            year: 'numeric',
-            month: 'short',
-            day: 'numeric',
-          })}
+          {/* İşin tamamlandığı gün (təklifin göndərildiyi gün yox) */}
+          {(() => {
+            const d = new Date(offer.opportunity?.completed_at ?? offer.created_at);
+            const p2 = (n: number) => String(n).padStart(2, '0');
+            return `${p2(d.getDate())}.${p2(d.getMonth() + 1)}.${d.getFullYear()}`;
+          })()}
         </span>
       </div>
 

@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, Loader2, MessageCircle, Phone, Send, X } from 'lucide-react';
+import { AlertCircle, Loader2, Lock, MessageCircle, Phone, Send, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { openConversation, type ChatMessage } from '../lib/chat';
 import { formatDateTimeShort } from '../lib/offerTerms';
@@ -38,6 +38,8 @@ export default function ChatModal({
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Təklif rədd edilib / sifariş bağlanıbsa usta yalnız oxuya bilər (server qaydası)
+  const [lockReason, setLockReason] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -77,6 +79,9 @@ export default function ChatModal({
         const cid = await openConversation(opportunityId, peerId);
         if (cancelled) return;
         setConvId(cid);
+        const { data: st } = await supabase.rpc('conversation_state', { p_conversation_id: cid });
+        const state = st as { can_write?: boolean; reason?: string | null } | null;
+        if (!cancelled && state && state.can_write === false) setLockReason(state.reason ?? 'generic');
 
         const { data, error: msgErr } = await supabase
           .from('chat_messages')
@@ -150,6 +155,10 @@ export default function ChatModal({
       .single();
     setSending(false);
     if (sendErr) {
+      if (sendErr.code === '42501') {
+        setLockReason('generic');
+        return;
+      }
       setError(`${t('offerTerms.chat.sendError')}: ${sendErr.message}`);
       return;
     }
@@ -251,7 +260,17 @@ export default function ChatModal({
           </div>
         )}
 
-        {/* Composer */}
+        {/* Composer — yazmaq mümkün deyilsə səbəb göstərilir */}
+        {lockReason ? (
+          <div className="flex items-center gap-2 p-4 border-t border-border text-sm font-semibold text-muted">
+            <Lock size={16} className="shrink-0" />
+            <span>
+              {t(`offerTerms.chat.locked.${lockReason}`, {
+                defaultValue: t('offerTerms.chat.locked.generic'),
+              })}
+            </span>
+          </div>
+        ) : (
         <form onSubmit={send} className="flex items-end gap-2 p-3 border-t border-border">
           <textarea
             ref={inputRef}
@@ -279,6 +298,7 @@ export default function ChatModal({
             {sending ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
           </button>
         </form>
+        )}
       </div>
     </div>
   );

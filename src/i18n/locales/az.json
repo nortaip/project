@@ -840,7 +840,13 @@
       "openError": "Söhbəti açmaq mümkün olmadı",
       "sendError": "Mesaj göndərilmədi",
       "peerFallback": "İstifadəçi",
-      "unread": "{{count}} yeni mesaj"
+      "unread": "{{count}} yeni mesaj",
+      "locked": {
+        "offer_rejected": "Müştəri təklifinizi rədd etdi — bu söhbətə artıq yazmaq olmur.",
+        "order_closed": "Sifariş bağlanıb — bu söhbətə artıq yazmaq olmur.",
+        "no_offer": "Müştəriyə yazmaq üçün əvvəlcə təklif göndərin.",
+        "generic": "Bu söhbətə yazmaq artıq mümkün deyil."
+      }
     },
     "provider": {
       "activeJobs": "Aktiv işlər",

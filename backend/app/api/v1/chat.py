@@ -288,6 +288,12 @@ async def send_message(
     conv = await _in_conversation(db, conversation_id, user.id)
     if conv is None:
         raise HTTPException(status_code=403, detail="Bu söhbətə girişiniz yoxdur")
+    # Təklif rədd edilib / sifariş bağlanıb → usta yaza bilməz (db/chat_lock.sql)
+    reason = (await db.execute(
+        text("select public.ellit_chat_lock_reason(:c, :u)"),
+        {"c": conversation_id, "u": user.id})).scalar()
+    if reason is not None:
+        raise HTTPException(status_code=403, detail="Bu söhbətə yazmaq artıq mümkün deyil")
     row = (
         await db.execute(
             text(
