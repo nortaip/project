@@ -172,20 +172,47 @@ async def main() -> None:
         r = await c.post(f"/api/v1/offers/{off}/refund", headers=ch, json={"reason": "gec"})
         check("ödənilmiş təklif refund oluna bilmir", r.status_code == 409)
 
-        # ── 5. Cron: 2 saat təklifsiz qalan sifariş ləğv olunur ──
+        # ── 5. Cron: usta tapılmayan köhnə sifariş ləğv olunur ──
+        # Yeni qayda: yalnız planlaşdırılan gün keçibsə; təklifsiz — 24 saat,
+        # cavabsız təklifi olan — 7 gün sonra. Gələcək günə planlanana toxunulmur.
         r = await c.post("/api/v1/opportunities", headers=ch, json={
             "title": "Köhnəlmiş", "category_id": cat, "date": "2026-12-11"})
         stale = r.json()["id"]
         r = await c.post("/api/v1/offers", headers=ph2, json={
             "opportunity_id": stale, "amount": "70.00"})
         stale_offer = r.json()["id"]
+        r = await c.post("/api/v1/opportunities", headers=ch, json={
+            "title": "Gələcək", "category_id": cat, "date": "2099-01-01"})
+        future = r.json()["id"]
+        r = await c.post("/api/v1/opportunities", headers=ch, json={
+            "title": "Təklifsiz", "category_id": cat, "date": "2026-12-11"})
+        lonely = r.json()["id"]
+        async with SessionLocal() as db:
+            # təklifi olan: 3 saat və 2 gün əvvəl, günü keçib → hələ ləğv olunmur
+            await db.execute(text(
+                "update opportunities set created_at = now() - interval '2 days',"
+                " date = current_date - 1 where id = any(:i)"), {"i": [stale, lonely]})
+            await db.execute(text(
+                "update opportunities set created_at = now() - interval '30 days'"
+                " where id = :i"), {"i": future})
+            await db.commit()
+        n = await cron.cancel_stale_pending()
+        check("təklifsiz, günü keçmiş, 24 saatdan köhnə sifariş ləğv olundu; təklifi olan"
+              " və gələcək günə planlanan toxunulmadı",
+              n == 1 and await scalar("select status from opportunities where id=:i", i=lonely)
+              == "cancelled" and await scalar(
+                  "select status from opportunities where id=:i", i=stale) == "pending"
+              and await scalar("select status from opportunities where id=:i", i=future) == "pending")
+        check("müştəriyə ləğv bildirişi getdi", await scalar(
+            "select count(*) from notifications where type='order_cancelled' and related_id=:i",
+            i=str(lonely)) == 1)
         async with SessionLocal() as db:
             await db.execute(text(
-                "update opportunities set created_at = now() - interval '3 hours'"
+                "update opportunities set created_at = now() - interval '8 days'"
                 " where id = :i"), {"i": stale})
             await db.commit()
         n = await cron.cancel_stale_pending()
-        check("köhnəlmiş sifariş ləğv olundu", n == 1 and await scalar(
+        check("cavabsız təklifi olan sifariş 7 gündən sonra ləğv olundu", n == 1 and await scalar(
             "select status from opportunities where id=:i", i=stale) == "cancelled")
         check("gözləyən təklifi də bağlandı", await scalar(
             "select status from opportunities_offers where id=:i", i=stale_offer) == "cancelled")

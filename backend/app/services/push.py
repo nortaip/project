@@ -188,6 +188,7 @@ async def send_notification_push(notif_id: str) -> bool:
         return False
     await send_push(row.user_id, row.title, row.body, {
         "type": row.type or row.kind or "info",
+        **({"kind": row.kind} if row.kind else {}),
         "related_id": row.related_id or "",
         "notif_id": notif_id,
         **({"link": row.link} if row.link else {}),

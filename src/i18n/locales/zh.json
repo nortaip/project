@@ -840,7 +840,13 @@
       "openError": "无法打开聊天",
       "sendError": "消息发送失败",
       "peerFallback": "用户",
-      "unread": "{{count}} 条未读"
+      "unread": "{{count}} 条未读",
+      "locked": {
+        "offer_rejected": "客户拒绝了您的报价——无法再在此对话中发送消息。",
+        "order_closed": "订单已关闭——无法再在此对话中发送消息。",
+        "no_offer": "请先发送报价，然后再联系客户。",
+        "generic": "无法再在此对话中发送消息。"
+      }
     },
     "provider": {
       "activeJobs": "进行中的工作",

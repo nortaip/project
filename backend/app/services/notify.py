@@ -118,6 +118,8 @@ async def broadcast_new_opportunity(db: AsyncSession, *, opp_id, title: str,
                 "insert into notifications (user_id, type, title, body, related_id)"
                 " select p.id, 'new_opportunity', :ti, :b, :r"
                 "   from profiles p"
+                # users sətri olmayan / bloklanmış profil FK xətası verməsin
+                "   join users u on u.id = p.id and u.is_active"
                 "  where lower(coalesce(p.role,'')) in ('provider','pro','seller')"
                 "    and p.id <> :creator"
                 # Oflayn usta sifariş almır (mobil: "Oflayn — sifariş gəlmir")

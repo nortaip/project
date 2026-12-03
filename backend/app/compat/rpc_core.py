@@ -542,6 +542,21 @@ async def open_conversation(ctx: RpcContext, p_opportunity_id: Any, p_peer_id: A
     return conv_id
 
 
+@_core("conversation_state")
+async def conversation_state(ctx: RpcContext, p_conversation_id: Any) -> dict:
+    """Söhbətə yazmaq olarmı (db/chat_lock.sql qaydası). Klient yazma
+    sahəsini gizlədib səbəbi göstərir: offer_rejected | order_closed |
+    no_offer | not_member | not_found."""
+    actor = await _actor(ctx)
+    row = (await ctx.db.execute(text(
+        "select public.ellit_chat_lock_reason(cast(:c as uuid), :u) as reason,"
+        "       (select opportunity_id is null from conversations"
+        "         where id = cast(:c as uuid)) as is_support"),
+        {"c": str(_uuid(p_conversation_id)), "u": actor.id})).first()
+    return {"can_write": row.reason is None, "reason": row.reason,
+            "is_support": bool(row.is_support)}
+
+
 @_core("open_support_conversation")
 async def open_support_conversation(
     ctx: RpcContext, p_category: Any = "general", p_user_role: Any = "customer",

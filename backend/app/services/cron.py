@@ -68,32 +68,64 @@ async def auto_release_completed_escrow() -> int:
     return done
 
 
+# Usta tapılmayan sifarişlər nə vaxt avtomatik ləğv olunur (saat / gün)
+STALE_ORDER_HOURS = max(int(os.environ.get("STALE_ORDER_HOURS", "24") or 24), 1)
+STALE_ORDER_WITH_OFFERS_DAYS = max(int(os.environ.get("STALE_ORDER_WITH_OFFERS_DAYS", "7") or 7), 1)
+
+
 async def cancel_stale_pending() -> int:
-    """2 saatdan çox təklifsiz qalan sifarişlər avtomatik ləğv olunur."""
+    """Usta tapılmayan köhnə sifarişlər avtomatik ləğv olunur və müştəriyə
+    bildiriş gedir. Yalnız planlaşdırılan gün (Bakı vaxtı ilə) KEÇİBSƏ:
+      * təklifsiz sifariş — yaradılandan STALE_ORDER_HOURS (24) saat sonra;
+      * cavabsız təklifləri olan — STALE_ORDER_WITH_OFFERS_DAYS (7) gün sonra.
+    Gələcək günə planlaşdırılmış və təklifi gözlənilən sifarişlərə toxunulmur
+    (əvvəllər hər sifariş 2 saatdan sonra, təklifi olsa da ləğv olunurdu)."""
     async with SessionLocal() as db:
         rows = (
             await db.execute(
                 text(
-                    "update opportunities set status='cancelled',"
+                    "update opportunities o set status='cancelled',"
                     " cancellation_reason='AUTO_CANCEL_STALE_PENDING'"
-                    " where status in ('pending','open','new')"
-                    "   and created_at < now() - interval '2 hours'"
-                    " returning id"
-                )
+                    " where o.status in ('pending','open','new')"
+                    "   and o.date < (now() at time zone 'Asia/Baku')::date"
+                    "   and ((o.created_at < now() - make_interval(hours => :h)"
+                    "         and not exists (select 1 from opportunities_offers oo"
+                    "              where oo.opportunity_id = o.id and oo.status = 'pending'))"
+                    "        or o.created_at < now() - make_interval(days => :d))"
+                    " returning o.id, o.created_by, o.title"
+                ),
+                {"h": STALE_ORDER_HOURS, "d": STALE_ORDER_WITH_OFFERS_DAYS},
             )
         ).all()
         if rows:
+            ids = [r.id for r in rows]
             await db.execute(
                 text("update opportunities_offers set status='cancelled'"
                      " where opportunity_id = any(:ids) and status='pending'"),
-                {"ids": [r.id for r in rows]},
+                {"ids": ids},
             )
+            # Müştəriyə bildiriş (status trigger-i yalnız /rest/v1 yazılarında işləyir)
+            await db.execute(
+                text(
+                    "insert into notifications (user_id, type, kind, title, body, related_id, link)"
+                    " select o.created_by, 'order_cancelled', 'order_cancelled',"
+                    "        'Sifariş ləğv olundu',"
+                    "        '“' || coalesce(o.title, 'Sifariş') || '” — vaxtında usta tapılmadığı'"
+                    "        || ' üçün avtomatik ləğv edildi. Yenidən sifariş verə bilərsiniz.',"
+                    "        o.id::text, '/my-opportunities'"
+                    "   from opportunities o join users u on u.id = o.created_by"
+                    "  where o.id = any(:ids)"
+                ),
+                {"ids": ids},
+            )
+            log.info("usta tapılmayan %d sifariş avtomatik ləğv olundu", len(rows))
         await db.commit()
         return len(rows)
 
 
 async def refund_no_show() -> int:
-    """Qəbuldan 30 dəq sonra hələ yola düşməmiş usta → avtomatik refund."""
+    """Qəbuldan (və ya ustanın göstərdiyi gəliş vaxtından) 30 dəq sonra hələ
+    yola çıxmamış usta → avtomatik refund."""
     async with SessionLocal() as db:
         rows = (
             await db.execute(
@@ -101,7 +133,10 @@ async def refund_no_show() -> int:
                     "select o.id from opportunities_offers o"
                     " join opportunities opp on opp.id = o.opportunity_id"
                     " where o.status='accepted' and opp.status='accepted'"
-                    "   and o.updated_at < now() - interval '30 minutes'"
+                    # usta yola çıxıbsa və ya gəliş vaxtı hələ gəlməyibsə toxunulmur
+                    "   and opp.navigation_started_at is null"
+                    "   and greatest(coalesce(o.proposed_at, o.updated_at), o.updated_at)"
+                    "       < now() - interval '30 minutes'"
                     " limit 100"
                 )
             )

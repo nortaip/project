@@ -842,7 +842,13 @@
       "peerFallback": "User",
       "unread": "{{count}} unread",
       "unread_one": "{{count}} unread message",
-      "unread_other": "{{count}} unread messages"
+      "unread_other": "{{count}} unread messages",
+      "locked": {
+        "offer_rejected": "The customer rejected your offer — you can no longer write in this chat.",
+        "order_closed": "The order is closed — you can no longer write in this chat.",
+        "no_offer": "Send an offer first to message the customer.",
+        "generic": "You can no longer write in this chat."
+      }
     },
     "provider": {
       "activeJobs": "Active jobs",
