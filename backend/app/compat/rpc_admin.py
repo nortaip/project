@@ -208,7 +208,10 @@ async def admin_pending_counts(a: AdminCtx):
         " (select count(*) from provider_verifications where status = 'pending') as kyc,"
         " (select count(*) from brigade_applications where status = 'pending') as brigades,"
         " (select count(*) from withdrawals where status = 'pending') as withdrawals,"
-        " (select count(*) from opportunities_offers where payout_status = 'pending_review')"
+        " (select count(*) from (select id from opportunities_offers"
+        "     where payout_status = 'pending_review'"
+        "   union select public.ellit_review_offer_id(op.id) from opportunities op"
+        "     where op.status = 'pending_review') q where q.id is not null)"
         "   as job_completions,"
         " (select count(distinct m.conversation_id) from chat_messages m"
         "    join conversations c on c.id = m.conversation_id"
@@ -336,6 +339,28 @@ async def admin_complete_opportunity(a: AdminCtx, p_opportunity_id):
     """returns text — 'completed' | 'already_completed'."""
     return await svc.svc_complete_opportunity(
         a.db, admin=a.admin, opportunity_id=_uuid(p_opportunity_id))
+
+
+@rpc("admin_reject_completion", admin=True)
+@_db_admin
+async def admin_reject_completion(a: AdminCtx, p_offer_id, p_reason):
+    """İşin tamamlanmasını qəbul etmə — iş ustaya qaytarılır."""
+    return await svc.svc_reject_completion(
+        a.db, admin=a.admin, offer_id=_uuid(p_offer_id), reason=str(p_reason or ""))
+
+
+@rpc("admin_review_queue", admin=True)
+@_db_admin
+async def admin_review_queue(a: AdminCtx):
+    """Admin təsdiqi gözləyən işlərin təklif id-ləri: təklifi növbədə olanlar
+    VƏ statusu 'pending_review' olan sifarişlərin təklifləri (heç biri gizlənmir)."""
+    rows = (await a.db.execute(text(
+        "select id::text from opportunities_offers where payout_status = 'pending_review'"
+        " union"
+        " select public.ellit_review_offer_id(op.id)::text from opportunities op"
+        "  where op.status = 'pending_review'"
+        "    and public.ellit_review_offer_id(op.id) is not null"))).all()
+    return [r[0] for r in rows]
 
 
 # ── KYC ───────────────────────────────────────────────────────────

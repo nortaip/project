@@ -1263,6 +1263,56 @@ async def svc_complete_opportunity(
     return "completed"
 
 
+async def svc_reject_completion(
+    db: AsyncSession, *, admin: User, offer_id, reason: str,
+) -> dict:
+    """Admin işin tamamlanmasını qəbul etmir: təklif 'rejected' olur, sifariş
+    ustaya qaytarılır ('ongoing') — usta işi düzəldib yenidən göndərə, müştəri
+    yenidən "İş bitdi" deyə bilər. Əvvəl sifariş 'pending_review'-də ilişib
+    qalırdı və admin növbəsində görünmürdü."""
+    reason = (reason or "").strip()
+    if not reason:
+        raise AdminError(400, "İmtina səbəbini yazın")
+    row = (await db.execute(text(
+        "select oo.id, oo.provider_id, oo.payout_status, op.id as opp_id,"
+        "       op.status as opp_status, op.created_by, op.title"
+        "  from opportunities_offers oo join opportunities op on op.id = oo.opportunity_id"
+        " where oo.id = :id for update of oo"), {"id": offer_id})).first()
+    if row is None:
+        raise AdminError(404, "Təklif tapılmadı")
+    if row.opp_status == "completed" or row.payout_status in ("paid", "approved"):
+        raise AdminError(409, "İş artıq təsdiqlənib")
+    await db.execute(text(
+        "update opportunities_offers set payout_status = 'rejected', updated_at = now()"
+        " where id = :id"), {"id": offer_id})
+    if row.opp_status == "pending_review":
+        await set_opportunity_status(
+            db, opp_id=row.opp_id, new_status="ongoing",
+            actor_id=admin.id, actor_role=admin.role)
+    title = row.title or "Sifariş"
+    notices: list[Notice] = []
+    if row.provider_id:
+        notices.append(await insert_notice(
+            db, user_id=row.provider_id, ntype="completion_rejected",
+            title="Tamamlama qəbul edilmədi",
+            body=f"{title} — {reason}. İşi düzəldib yenidən təsdiqə göndərin.",
+            related_id=str(row.opp_id)))
+    if row.created_by:
+        notices.append(await insert_notice(
+            db, user_id=row.created_by, ntype="completion_rejected",
+            title="İş hələ tamamlanmış sayılmır",
+            body=f"{title} — admin təsdiqləmədi, usta işi davam etdirəcək.",
+            related_id=str(row.opp_id)))
+    await db.execute(text(
+        "insert into audit_log (actor_id, action, target_type, target_id, payload)"
+        " values (:a, 'completion_reject', 'offer', :t, cast(:p as jsonb))"),
+        {"a": admin.id, "t": str(offer_id),
+         "p": json.dumps({"reason": reason}, ensure_ascii=False)})
+    await db.commit()
+    dispatch_all(notices)
+    return {"ok": True, "opportunity_id": str(row.opp_id)}
+
+
 # ── Briqada müraciətləri — admin_approve/reject_brigade_application ─
 class DecisionIn(BaseModel):
     note: str | None = Field(default=None, max_length=1000)
