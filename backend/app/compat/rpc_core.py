@@ -573,6 +573,32 @@ async def subcategory_provider_counts(ctx: RpcContext, p_category_id: Any) -> li
              "online": r.online} for r in rows]
 
 
+@_core("category_active_providers", anon=True)
+async def category_active_providers(
+    ctx: RpcContext, p_category_id: Any, p_limit: Any = 30,
+) -> list[dict]:
+    """Kateqoriyada hazırda onlayn olan ustalar (müştərinin alt xidmət
+    ekranı): [{id, name, avatar_url, rating, reviews, subcategory_ids}].
+    subcategory_ids — ustanın bu kateqoriyada gördüyü növlər ("Hamısı"
+    seçibsə hamısı)."""
+    cat = _uuid_opt(p_category_id)
+    if cat is None:
+        return []
+    try:
+        limit = int(p_limit) if p_limit is not None else 30
+    except (TypeError, ValueError):
+        limit = 30
+    rows = (await ctx.db.execute(text(
+        "select id, name, avatar_url, rating, reviews, subcategory_ids"
+        "  from public.ellit_category_active_providers(cast(:c as uuid), :l)"),
+        {"c": str(cat), "l": limit})).all()
+    return [{"id": str(r.id), "name": r.name, "avatar_url": r.avatar_url,
+             "rating": float(r.rating) if r.rating is not None else None,
+             "reviews": r.reviews,
+             "subcategory_ids": [str(x) for x in (r.subcategory_ids or [])]}
+            for r in rows]
+
+
 @_core("open_support_conversation")
 async def open_support_conversation(
     ctx: RpcContext, p_category: Any = "general", p_user_role: Any = "customer",
