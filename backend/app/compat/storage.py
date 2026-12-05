@@ -27,6 +27,8 @@ Xəta forması Supabase Storage ilə eynidir: {"statusCode": "404", "error", "me
 """
 from __future__ import annotations
 
+import io
+
 import os
 import re
 import shutil
@@ -121,6 +123,11 @@ BUCKETS: dict[str, Bucket] = {
     # olunub (yalnız şəkil) — public bucket-dən ixtiyari fayl paylanmasın.
     "completion-evidence": Bucket(True, 20 * MB, frozenset({_JPEG, _PNG, _WEBP, _HEIC})),
     "banners": Bucket(True, 20 * MB, frozenset({_JPEG, _PNG, _WEBP, _GIF, _AVIF, _SVG})),
+    # Mağaza: məhsul şəkilləri və loqo — `stores/{store_id}/...` (yazma: şirkət üzvü)
+    "store-media": Bucket(True, 5 * MB, frozenset({_JPEG, _PNG, _WEBP})),
+    # Çatdırılma imzaları — `orders/{order_id}/...`; yalnız backend yazır
+    # (store_order_confirm_delivery), oxuma: müştəri, şirkət üzvü, admin
+    "store-signatures": Bucket(False, 1 * MB, frozenset({_PNG})),
 }
 
 # Fayl adının uzantısı → tip. Uzantı varsa bucket-in tip siyahısına uyğun olmalıdır.
@@ -251,6 +258,26 @@ class Access:
         return bool(row and row[0])
 
 
+    async def store_member(self, store_id: str) -> bool:
+        row = await self._one(
+            f"sm:{store_id}",
+            "select exists (select 1 from public.store_members"
+            "  where store_id = cast(:s as uuid) and user_id = cast(:u as uuid))",
+            {"s": store_id, "u": self.uid})
+        return bool(row and row[0])
+
+    async def store_order_party(self, order_id: str) -> bool:
+        """Sifarişin müştərisi və ya sifarişin mağazasının üzvü."""
+        row = await self._one(
+            f"so:{order_id}",
+            "select o.customer_id = cast(:u as uuid) or exists ("
+            "         select 1 from public.store_members m"
+            "          where m.store_id = o.store_id and m.user_id = cast(:u as uuid))"
+            "  from public.store_orders o where o.id = cast(:o as uuid)",
+            {"o": order_id, "u": self.uid})
+        return bool(row and row[0])
+
+
 async def _access(request: Request) -> Access:
     try:
         caller = caller_from_token(bearer_token(request))
@@ -320,6 +347,18 @@ async def _can(acc: Access, op: str, bucket_id: str, name: str) -> bool:
             oid = _uuid_text(f1)
             return bool(oid) and (await acc.offer_party(oid) or await acc.has_role(*_ADMIN))
         return await acc.has_role(*_ADMIN)       # üzərinə yazma/silmə yalnız admin
+
+    if bucket_id == "store-media":
+        sid = _uuid_text(f2) if f1 == "stores" else None
+        if sid is None:
+            return False
+        return await acc.store_member(sid) or await acc.has_role(*_ADMIN)
+
+    if bucket_id == "store-signatures":
+        if op != "select":
+            return False      # imzanı yalnız backend yazır
+        oid = _uuid_text(f2) if f1 == "orders" else None
+        return bool(oid) and (await acc.store_order_party(oid) or await acc.has_role(*_ADMIN))
 
     if bucket_id == "make-33c80158-profile-photos":
         # Canlıda xüsusi siyasət yox idi: yazma yalnız öz qovluğuna, oxuma giriş etmiş hər kəsə
@@ -491,6 +530,22 @@ def _signed_key(token: str | None) -> str | None:
     if payload.get("type") != _SIGN_TYPE or "exp" not in payload:
         return None
     return payload.get("url")
+
+
+def save_bytes(bucket_id: str, name: str, data: bytes) -> None:
+    """Backend-in özünün fayl yazması (məs. çatdırılma imzası) — klient
+    yükləməsindən keçmir; ad yoxlanır, üzərinə yazılmır."""
+    _bucket(bucket_id)
+    name = _clean_name(name)
+    _store(io.BytesIO(data), _dest(bucket_id, name), overwrite=False)
+
+
+def signed_path(bucket_id: str, name: str, expires_in: int = 3600) -> str:
+    """Gizli fayl üçün müvəqqəti oxuma ünvanı (API kökünə nisbətən):
+    /storage/v1/object/sign/{bucket}/{yol}?token=..."""
+    name = _clean_name(name)
+    token = _sign(f"{bucket_id}/{name}", min(expires_in, _MAX_SIGN_SECONDS))
+    return f"/storage/v1/object/sign/{bucket_id}/{quote(name)}?token={token}"
 
 
 async def _json_body(request: Request) -> dict:
