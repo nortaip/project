@@ -61,6 +61,7 @@ run compat_provider_details 12 python3 tests/compat_provider_details.py
 run compat_broadcast 12 python3 tests/compat_broadcast.py
 run compat_chat_lock 12 python3 tests/compat_chat_lock.py
 run compat_review_queue 12 python3 tests/compat_review_queue.py
+run compat_subcategories 12 python3 tests/compat_subcategories.py
 run test_ssh_tunnel 12 python3 tests/test_ssh_tunnel.py
 REDIS_URL="redis://localhost:$REDIS_PORT/13" run test_migration 13 python3 tests/test_migration.py
 REDIS_URL="redis://localhost:$REDIS_PORT/13" run test_storage_migration 13 python3 tests/test_storage_migration.py
