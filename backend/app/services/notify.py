@@ -124,10 +124,11 @@ async def broadcast_new_opportunity(db: AsyncSession, *, opp_id, title: str,
                 "    and p.id <> :creator"
                 # Oflayn usta sifariş almır (mobil: "Oflayn — sifariş gəlmir")
                 "    and coalesce(p.is_online, false)"
-                # ixtisas kateqoriya ID-si (mobil) və ya adı (veb) ola bilər
-                "    and (coalesce(array_length(p.specialties, 1), 0) = 0"
-                "         or p.specialties && public.ellit_specialty_keys("
-                "              cast(nullif(:cat, '') as uuid), cast(nullif(:sub, '') as uuid)))"
+                # ixtisas: kateqoriya / alt növ (ID və ya köhnə veb adı);
+                # alt növ seçən usta yalnız o növlərin sifarişini alır
+                # (db/subcategory_matching.sql)
+                "    and public.ellit_provider_serves(p.specialties,"
+                "          cast(nullif(:cat, '') as uuid), cast(nullif(:sub, '') as uuid))"
                 " returning user_id"
             ),
             {"ti": f"Yeni sifariş: {title}", "b": body, "r": str(opp_id),

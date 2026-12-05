@@ -557,6 +557,22 @@ async def conversation_state(ctx: RpcContext, p_conversation_id: Any) -> dict:
             "is_support": bool(row.is_support)}
 
 
+@_core("subcategory_provider_counts", anon=True)
+async def subcategory_provider_counts(ctx: RpcContext, p_category_id: Any) -> list[dict]:
+    """Kateqoriyanın alt növləri üzrə usta sayı (müştəri alt növ seçərkən):
+    [{subcategory_id, providers, online}]. Kateqoriyanı "Hamısı" kimi seçmiş
+    ustalar hər alt növdə sayılır (db/subcategory_matching.sql)."""
+    cat = _uuid_opt(p_category_id)
+    if cat is None:
+        return []
+    rows = (await ctx.db.execute(text(
+        "select subcategory_id, providers, online"
+        "  from public.ellit_subcategory_provider_counts(cast(:c as uuid))"),
+        {"c": str(cat)})).all()
+    return [{"subcategory_id": str(r.subcategory_id), "providers": r.providers,
+             "online": r.online} for r in rows]
+
+
 @_core("open_support_conversation")
 async def open_support_conversation(
     ctx: RpcContext, p_category: Any = "general", p_user_role: Any = "customer",

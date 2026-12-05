@@ -110,6 +110,11 @@ export default function ProviderDetailsForm({
       set({ specialties: [...value.specialties, c.id] });
     }
   };
+  // "Hamısı" — kateqoriyanın seçilmiş alt növlərini təmizlə (bütün sifarişlər gəlir)
+  const selectAllSubs = (catId: string) => {
+    const childIds = new Set(subs.filter((s) => s.category_id === catId).map((s) => s.id));
+    set({ specialties: value.specialties.filter((x) => !childIds.has(x)) });
+  };
   const toggleSub = (s: Subcategory) => {
     if (selected.has(s.id)) {
       set({ specialties: value.specialties.filter((x) => x !== s.id) });
@@ -163,21 +168,30 @@ export default function ProviderDetailsForm({
 
       {selectedCats.some((c) => subs.some((s) => s.category_id === c.id)) && (
         <div className="mb-4 rounded-2xl bg-surface-alt p-3">
-          <p className="text-sm font-bold text-ink-soft mb-1">Dəqiq iş növləri (istəyə bağlı)</p>
-          <p className="text-xs text-muted mb-2">Sifarişlər sizə daha dəqiq çatsın deyə seçin.</p>
+          <p className="text-sm font-bold text-ink-soft mb-1">Xidmət növləri</p>
+          <p className="text-xs text-muted mb-2">Hər sahə üçün hansı növ işləri gördüyünüzü seçin.</p>
           {selectedCats.map((c) => {
             const children = subs.filter((s) => s.category_id === c.id);
             if (children.length === 0) return null;
+            const anySub = children.some((s) => selected.has(s.id));
             return (
               <div key={c.id} className="mb-2 last:mb-0">
                 <p className="text-xs font-bold text-muted uppercase tracking-wide mb-1">{c.label}</p>
                 <div className="flex flex-wrap gap-1.5">
+                  <button type="button" onClick={() => selectAllSubs(c.id)} className={chip(!anySub)}>
+                    Hamısı
+                  </button>
                   {children.map((s) => (
                     <button key={s.id} type="button" onClick={() => toggleSub(s)} className={chip(selected.has(s.id))}>
                       {s.label}
                     </button>
                   ))}
                 </div>
+                <p className="text-xs text-muted mt-1">
+                  {anySub
+                    ? 'Yalnız seçdiyiniz növlər üzrə sifarişlər gələcək.'
+                    : 'Bu sahənin bütün sifarişləri sizə gələcək.'}
+                </p>
               </div>
             );
           })}
