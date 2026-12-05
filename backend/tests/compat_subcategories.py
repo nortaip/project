@@ -82,6 +82,26 @@ async def main() -> None:
         check("alt növü olmayan kateqoriya → boş siyahı", r.status_code == 200 and r.json() == [],
               r.text[:200])
 
+        print("\n── 1b. Hazırda aktiv ustalar (alt xidmət ekranı) ──")
+        prov_ids = {v: k for k, v in provs.items()}
+        await db.execute("insert into provider_reviews (provider_id, rating) values ($1::uuid, 5),"
+                         " ($1::uuid, 4)", provs["all"])
+        r = await c.post("/rest/v1/rpc/category_active_providers", headers=H,
+                         json={"p_category_id": cat})
+        check("giriş etmədən oxunur", r.status_code == 200, r.text[:200])
+        act = {prov_ids[x["id"]]: x for x in r.json()}
+        check("yalnız onlayn və bu kateqoriyada işləyənlər (oflayn yalnız-Unitaz, "
+              "ixtisassız və başqa kateqoriya yox)", set(act) == {"all", "onlyA", "legacy"},
+              str(set(act)))
+        check("reytinqli usta birinci, orta 4.5 (2 rəy)", r.json()[0]["id"] == provs["all"]
+              and act["all"]["rating"] == 4.5 and act["all"]["reviews"] == 2, str(r.json()[0]))
+        check("hansı növləri gördüyü: Hamısı → 3 növ, yalnız-Kran → 1",
+              set(act["all"]["subcategory_ids"]) == {sa, sb, sc}
+              and act["onlyA"]["subcategory_ids"] == [sa], str(act["onlyA"]))
+        check("açıq sahələrdən başqa heç nə qaytarılmır (telefon, e-poçt, balans yox)",
+              set(r.json()[0]) == {"id", "name", "avatar_url", "rating", "reviews",
+                                   "subcategory_ids"})
+
         async def notified(sub: str | None) -> set[str]:
             body = {"title": "Test", "date": "2099-01-01", "created_by": cust,
                     "status": "pending", "category_id": cat}
