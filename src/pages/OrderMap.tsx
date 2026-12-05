@@ -224,6 +224,7 @@ export default function OrderMap() {
       .eq('is_online', true)
       .not('latitude', 'is', null)
       .not('longitude', 'is', null)
+      .order('last_seen_at', { ascending: false, nullsFirst: false })
       .limit(300);
     setProviders(
       ((data ?? []) as Array<Record<string, unknown>>).map((p) => ({
@@ -495,7 +496,8 @@ export default function OrderMap() {
             />
           </>
         )}
-        {nearby.map((p) => (
+        {/* Bütün onlayn ustalar görünür; radius yalnız "yaxınlıqda" sayı üçündür */}
+        {providers.map((p) => (
           <Marker
             key={p.id}
             position={[p.latitude, p.longitude]}

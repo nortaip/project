@@ -1,5 +1,6 @@
-"""Sifariş çatı: müştəri təklifi rədd edəndən / sifariş bağlanandan sonra usta
-yaza bilmir (db/chat_lock.sql). Müştəri, dəstək çatı, adminlər məhdudlaşmır.
+"""Sifariş çatı: müştəri təklifi rədd edəndən / sifariş ləğv olunandan və ya
+bitəndən sonra HƏR İKİ tərəf yaza bilmir (db/chat_lock.sql,
+db/order_flow_fixes.sql). Dəstək çatı və adminlər məhdudlaşmır.
 
     python tests/compat_chat_lock.py
 """
@@ -98,7 +99,10 @@ async def main() -> None:
         check("köhnə mesajın mətni dəyişdirilə bilmir", await db.fetchval(
             "select body from chat_messages where id=$1::uuid", msg) == "Salam, sabah gələ bilərəm")
         r = await say(ct, cust, conv_a, "Təşəkkürlər, başqasını seçdim")
-        check("müştəri yaza bilir", r.status_code in (200, 201), r.text)
+        check("rədd edən müştəri də yaza bilmir (403)", r.status_code == 403, r.text)
+        r = await rpc(ct, "conversation_state", p_conversation_id=conv_a)
+        check("müştəri üçün səbəb: you_rejected", r.json()["can_write"] is False
+              and r.json()["reason"] == "you_rejected", r.text)
         r = await c.patch(f"/rest/v1/chat_messages?id=eq.{msg}", headers=A(ct),
                           json={"read_at": "2026-12-03T10:00:00Z"})
         check("müştəri 'oxundu' işarələyə bilir", r.status_code in (200, 204) and await db.fetchval(
@@ -115,6 +119,35 @@ async def main() -> None:
                          " where opportunity_id=$1::uuid and status='pending'", opp)
         r = await say(bt, pb, conv_b, "Salam?")
         check("ləğvdən sonra usta B yaza bilmir", r.status_code == 403, r.text)
+        r = await say(ct, cust, conv_b, "Ləğv etdim")
+        check("ləğvdən sonra müştəri də yaza bilmir", r.status_code == 403, r.text)
+        r = await rpc(ct, "conversation_state", p_conversation_id=conv_b)
+        check("səbəb: order_cancelled", r.json()["reason"] == "order_cancelled", r.text)
+
+        print("\n── 3b. Qəbul olunmuş iş: icra zamanı yazılır, bitəndən sonra yox ──")
+        r = await c.post("/rest/v1/opportunities", headers=A(ct), json={
+            "title": "Kran", "date": "2099-01-01", "created_by": cust, "status": "pending"})
+        opp2 = (r.json()[0] if isinstance(r.json(), list) else r.json())["id"]
+        off2 = await db.fetchval(
+            "insert into opportunities_offers (opportunity_id, provider_id, offer_amount, status)"
+            " values ($1::uuid, $2::uuid, 50, 'pending') returning id::text", opp2, pa)
+        conv2 = (await rpc(at, "open_conversation", p_opportunity_id=opp2, p_peer_id=cust)).json()
+        await db.execute("update opportunities_offers set status='accepted' where id=$1::uuid", off2)
+        await db.execute("update opportunities set status='accepted', accepted_offer_id=$1::uuid,"
+                         " provider_id=$2::uuid where id=$3::uuid", off2, pa, opp2)
+        r1, r2 = await say(at, pa, conv2, "Yoldayam"), await say(ct, cust, conv2, "Gözləyirəm")
+        check("qəbul olunmuş işdə hər iki tərəf yazır", r1.status_code in (200, 201)
+              and r2.status_code in (200, 201), r1.text + r2.text)
+        async with db.transaction():
+            await db.execute("select set_config('app.status_override','on',true)")
+            await db.execute("update opportunities set status='completed' where id=$1::uuid", opp2)
+            await db.execute("update opportunities_offers set status='completed' where id=$1::uuid",
+                             off2)
+        r1, r2 = await say(at, pa, conv2, "Sağ olun"), await say(ct, cust, conv2, "Təşəkkürlər")
+        check("iş bitəndən sonra heç kim yaza bilmir", r1.status_code == 403
+              and r2.status_code == 403, r1.text + r2.text)
+        r = await rpc(ct, "conversation_state", p_conversation_id=conv2)
+        check("səbəb: order_completed", r.json()["reason"] == "order_completed", r.text)
 
         print("\n── 4. Digər yollar ──")
         r = await c.post("/rest/v1/conversations", headers=A(ctk), json={

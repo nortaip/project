@@ -101,13 +101,18 @@ async def open_dispute_core(
     if against is None:
         raise DisputeError(409, "NO_COUNTERPARTY", "qarşı tərəf yoxdur")
 
-    # Qəbul edilmiş (və ya refund olunmuş) təklif
+    # Qəbul edilmiş təklif — admin təsdiqindən sonra statusu 'completed' olur
+    # (əvvəl yalnız accepted/refunded axtarılırdı → təsdiqlənmiş işə şikayət
+    # açmaq olmurdu: NO_ACCEPTED_OFFER)
     offer = (
         await db.execute(
             text(
-                "select id from opportunities_offers"
-                " where opportunity_id = :opp and status in ('accepted', 'refunded')"
-                " order by created_at desc limit 1"
+                "select oo.id from opportunities_offers oo"
+                "  join opportunities op on op.id = oo.opportunity_id"
+                " where oo.opportunity_id = :opp"
+                "   and oo.status in ('accepted', 'completed', 'refunded')"
+                " order by (oo.id = op.accepted_offer_id) desc nulls last, oo.created_at desc"
+                " limit 1"
             ),
             {"opp": opportunity_id},
         )

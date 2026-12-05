@@ -220,18 +220,28 @@ async def main() -> None:
                          json={"peer_id": prov["user_id"], "opportunity_id": opp_id})
         check("söhbət idempotent", r.json()["created"] is False
               and r.json()["id"] == conv_id)
+        # Sifariş artıq tamamlanıb → bu sifarişin çatı hər iki tərəf üçün bağlıdır
         r = await c.post(f"/api/v1/chat/conversations/{conv_id}/messages",
                          headers=ch, json={"body": "Salam, nə vaxt gələrsiniz?"})
-        check("mesaj göndərildi", r.status_code == 201)
+        check("bitmiş sifarişin çatına yazmaq olmur", r.status_code == 403, r.text[:160])
+        # Sifarişsiz birbaşa söhbət açıq qalır
+        r = await c.post("/api/v1/chat/conversations", headers=ch,
+                         json={"peer_id": prov["user_id"]})
+        check("sifarişsiz söhbət açıldı", r.status_code == 200 and r.json()["created"])
+        conv_id = r.json()["id"]
+        r = await c.post(f"/api/v1/chat/conversations/{conv_id}/messages",
+                         headers=ch, json={"body": "Salam, nə vaxt gələrsiniz?"})
+        check("mesaj göndərildi", r.status_code == 201, r.text[:160])
         r = await c.get("/api/v1/chat/conversations", headers=ph)
-        convs = r.json()
-        check("usta söhbəti görür (1 oxunmamış)", len(convs) == 1
-              and convs[0]["unread"] == 1
-              and convs[0]["peer_name"] == "Test Müştəri")
+        convs = {cv["id"]: cv for cv in r.json()}
+        check("usta söhbəti görür (1 oxunmamış)", conv_id in convs
+              and convs[conv_id]["unread"] == 1
+              and convs[conv_id]["peer_name"] == "Test Müştəri")
         r = await c.get(f"/api/v1/chat/conversations/{conv_id}/messages", headers=ph)
         check("mesajlar oxundu", r.status_code == 200 and len(r.json()) == 1)
         r = await c.get("/api/v1/chat/conversations", headers=ph)
-        check("oxunmamış sıfırlandı", r.json()[0]["unread"] == 0)
+        check("oxunmamış sıfırlandı",
+              {cv["id"]: cv for cv in r.json()}[conv_id]["unread"] == 0)
 
         # ── 12. KYC axını ──
         r = await c.post("/api/v1/kyc/submit", headers=ph, json={

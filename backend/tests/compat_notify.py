@@ -158,7 +158,9 @@ async def main() -> None:
         print("\n── 4. Çat mesajı ──")
         conv = await db.fetchval(
             "insert into conversations (customer_id, provider_id, opportunity_id)"
-            " values ($1::uuid, $2::uuid, $3::uuid) returning id::text", cust, p_id, opp)
+            # aktiv sifariş (opp2 — ustanın təklifi qəbul olunub); ləğv olunmuş
+            # sifarişin (opp) çatı artıq bağlıdır
+            " values ($1::uuid, $2::uuid, $3::uuid) returning id::text", cust, p_id, opp2)
         r = await c.post("/rest/v1/chat_messages", headers=auth(cust_tok), json={
             "conversation_id": conv, "sender_id": cust, "body": "Salam, nə vaxt gələ bilərsiniz?"})
         check("çat mesajı /rest/v1 ilə yazıldı", r.status_code == 201, r.text[:200])

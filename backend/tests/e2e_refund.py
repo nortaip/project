@@ -6,7 +6,7 @@ düzgün davranış yoxlanır:
     provayderin kilidli escrow-u açılır, provayderə pul keçmir
   * nağd: müştəri yalnız ödədiyi depozit + haqqı geri alır (tam məbləği yox)
   * təkrar çağırış pulu ikinci dəfə qaytarmır
-  * no-show cron-u (30 dəq) avtomatik refund edir
+  * no-show cron-u (gəliş vaxtı + 60 dəq) avtomatik refund edir
   * tamamlanmış sifarişin escrow-u 24 saatdan sonra cron ilə açılır — bir dəfə
   * köhnəlmiş sifarişin ləğvi gözləyən təklifləri də bağlayır
 
@@ -134,7 +134,10 @@ async def main() -> None:
         async with SessionLocal() as db:
             await db.execute(text("set local session_replication_role = replica"))
             await db.execute(text(
-                "update opportunities_offers set updated_at = now() - interval '31 minutes'"
+                # qəbul 31 dəq əvvəl, razılaşdırılmış gəliş vaxtı 61 dəq əvvəl
+                # (yeni qayda: yalnız gəliş vaxtı + 60 dəq keçəndə refund)
+                "update opportunities_offers set updated_at = now() - interval '31 minutes',"
+                " proposed_at = now() - interval '61 minutes'"
                 " where id = :i"), {"i": off})
             await db.commit()
         check("no-show cron 1 təklifi refund etdi", await cron.refund_no_show() == 1)

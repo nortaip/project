@@ -847,7 +847,14 @@
         "offer_rejected": "The customer rejected your offer — you can no longer write in this chat.",
         "order_closed": "The order is closed — you can no longer write in this chat.",
         "no_offer": "Send an offer first to message the customer.",
-        "generic": "You can no longer write in this chat."
+        "generic": "You can no longer write in this chat.",
+        "order_cancelled": "The order was cancelled — you can no longer write in this chat.",
+        "order_completed": "The order is completed — you can no longer write in this chat.",
+        "you_rejected": "You rejected this provider's offer — the chat is closed.",
+        "you_chose_other": "You chose another provider for this order — the chat is closed.",
+        "other_chosen": "The customer chose another provider — you can no longer write in this chat.",
+        "provider_withdrew": "The provider withdrew the offer — the chat is closed.",
+        "offer_withdrawn": "You withdrew your offer — the chat is closed."
       }
     },
     "provider": {
