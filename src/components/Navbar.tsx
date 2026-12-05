@@ -191,6 +191,7 @@ export const Navbar = ({ className = '' }: NavbarProps) => {
   const navLinks = [
     { to: '/services', label: t('nav.services') },
     { to: '/providers', label: t('nav.providers') },
+    { to: '/magaza', label: t('nav.store') },
     { to: '/about', label: t('nav.about') },
   ];
 

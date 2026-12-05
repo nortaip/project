@@ -21,6 +21,11 @@ const named = <K extends string>(p: Promise<Record<K, React.ComponentType<unknow
   p.then((m) => ({ default: m[k] }));
 
 const AdminPanel = lazy(() => import('./MasterAdmin/main'));
+const StorePanel = lazy(() => import('./pages/store/StorePanel'));
+const StoreHome = lazy(() => import('./pages/store/StoreHome'));
+const StoreCart = lazy(() => import('./pages/store/StoreCart'));
+const StoreOrders = lazy(() => import('./pages/store/StoreOrders'));
+const StoreOrderPage = lazy(() => import('./pages/store/StoreOrderPage'));
 const AdminRoutes = lazy(() => import('./admin/AdminRoutes'));
 const PaymentSuccess = lazy(() => import('./components/PaymentSuccess'));
 const About = lazy(() => named(import('./pages/About'), 'About'));
@@ -243,6 +248,11 @@ export function App() {
         <Route element={<Layout />} errorElement={<ErrorBoundary />}>
           <Route path="/" element={<RandomUsers />} />
           <Route path="/order" element={<OrderMap />} />
+          <Route path="/magaza" element={<StoreHome />} />
+          <Route path="/magaza/m/:storeId" element={<StoreHome />} />
+          <Route path="/magaza/sebet" element={<StoreCart />} />
+          <Route path="/magaza/sifarislerim" element={<StoreOrders />} />
+          <Route path="/magaza/sifaris/:id" element={<StoreOrderPage />} />
           <Route path="/services" element={<DynamicServiceForm />} />
           <Route path="/xidmet/:slug" element={<CategoryLanding />} />
           <Route path="/usta-xidmeti" element={<UstaXidmeti />} />
@@ -305,6 +315,8 @@ export function App() {
           />
           <Route path="*" element={<NotFound />} />
         </Route>
+          {/* Mağaza şirkətinin paneli — saytın menyusu olmadan, telefonda da */}
+          <Route path="/magaza-panel/*" element={<StorePanel />} />
           <Route
             path="/Administrator/*"
             element={
