@@ -246,7 +246,21 @@ async def create_payment_session(request: Request, db: AsyncSession) -> JSONResp
 
     service_id: int | None = None
     promotion_type = promotion_days = None
-    if purpose == "service_promotion":
+    store_order_id: str | None = None
+    if purpose == "store_order":
+        # Mağaza sifarişinin kartla ödənişi — məbləğ serverdə sifarişdən götürülür
+        from app.services import store as store_svc
+        try:
+            o = await store_svc.order_for_payment(
+                db, order_id=body.get("store_order_id"), user_id=user.id)
+        except store_svc.StoreNotFound as e:
+            raise _Fail(404, str(e)) from e
+        except store_svc.StoreError as e:
+            raise _Fail(400, str(e)) from e
+        amount = Decimal(str(o["total"])).quantize(Decimal("0.01"), ROUND_HALF_UP)
+        store_order_id = str(o["id"])
+        description = f"Ellit mağaza sifarişi #{o['order_no']}"
+    elif purpose == "service_promotion":
         promotion_type = body.get("promotion_type")
         try:
             promotion_days = int(body.get("promotion_duration") or 0)
@@ -307,6 +321,7 @@ async def create_payment_session(request: Request, db: AsyncSession) -> JSONResp
             "promotion_duration": promotion_days,
             "promotion_days": promotion_days,     # webhook bu açarı oxuyur
             "offer_id": None,
+            "store_order_id": store_order_id,
             "return_url": body.get("return_url"),
             "epoint_account": account,
         },

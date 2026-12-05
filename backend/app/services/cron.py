@@ -274,7 +274,20 @@ async def purge_server_logs() -> int:
     return n
 
 
+async def cancel_unpaid_store_orders() -> int:
+    """Mağaza: 30 dəq ərzində kartla ödənilməmiş sifarişlər ləğv olunur
+    (stok bərpa olunur; gec gələn ödəniş müştərinin balansına yazılır)."""
+    from app.services import store as store_svc
+
+    async with SessionLocal() as db:
+        n = await store_svc.cancel_unpaid(db, 30)
+    if n:
+        log.info("mağaza: %d ödənilməmiş sifariş ləğv edildi", n)
+    return n
+
+
 _JOBS = [
+    (cancel_unpaid_store_orders, 300),      # 5 dəq
     (auto_release_completed_escrow, 300),   # 5 dəq
     (cancel_stale_pending, 600),            # 10 dəq
     (refund_no_show, 300),                  # 5 dəq

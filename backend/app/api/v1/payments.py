@@ -98,6 +98,32 @@ async def settle_payment(
     if pay.status != "pending":
         return {"ok": True, "skipped": "artıq emal olunub"}  # idempotency
 
+    meta0 = (
+        await db.execute(text("select metadata from payments where id=:id"), {"id": pay.id})
+    ).first()
+    if ((meta0.metadata or {}) if meta0 else {}).get("purpose") == "store_order":
+        # Mağaza sifarişi: balansa yox, sifarişin özünə yazılır (app/services/store.py)
+        from app.services import store as store_svc
+        from app.services.notify import dispatch
+
+        ok = status == "success"
+        await db.execute(
+            text("update payments set status = :s, external_id = :t,"
+                 " completed_at = case when :ok then now() end,"
+                 " paid_at = case when :ok then now() end where id = :id"),
+            {"s": "completed" if ok else "failed", "t": str(transaction or ""),
+             "ok": ok, "id": pay.id},
+        )
+        notices = await store_svc.settle_card_payment(
+            db, order_id=(meta0.metadata or {}).get("store_order_id"), payment_id=pay.id,
+            amount=pay.amount, success=ok)
+        await db.commit()
+        for uid, title, body, data in notices:
+            dispatch(uid, title, body, data)
+        await publish(pay.user_id, "payment.completed" if ok else "payment.failed",
+                      {"order_id": order_id, "purpose": "store_order"})
+        return {"ok": True}
+
     if status == "success":
         await db.execute(
             text(
