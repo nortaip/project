@@ -124,8 +124,11 @@ async def cancel_stale_pending() -> int:
 
 
 async def refund_no_show() -> int:
-    """Qəbuldan (və ya ustanın göstərdiyi gəliş vaxtından) 30 dəq sonra hələ
-    yola çıxmamış usta → avtomatik refund."""
+    """Usta gəlmədi → avtomatik refund. Yalnız usta yola çıxmayıbsa VƏ gəliş
+    vaxtı keçibsə: saatlı təklifdə vaxtdan 1 saat sonra, saatsız (yalnız gün)
+    və ya vaxtsız təklifdə həmin günün sonunda. Əvvəl həmin gün qəbul olunan
+    saatsız iş 30 dəqiqə sonra "geri qaytarıldı" olurdu və müştəridə ləğv
+    edilmiş kimi görünürdü."""
     async with SessionLocal() as db:
         rows = (
             await db.execute(
@@ -133,10 +136,19 @@ async def refund_no_show() -> int:
                     "select o.id from opportunities_offers o"
                     " join opportunities opp on opp.id = o.opportunity_id"
                     " where o.status='accepted' and opp.status='accepted'"
-                    # usta yola çıxıbsa və ya gəliş vaxtı hələ gəlməyibsə toxunulmur
+                    # usta yola çıxıbsa toxunulmur
                     "   and opp.navigation_started_at is null"
-                    "   and greatest(coalesce(o.proposed_at, o.updated_at), o.updated_at)"
-                    "       < now() - interval '30 minutes'"
+                    "   and o.updated_at < now() - interval '30 minutes'"
+                    # gəliş vaxtı keçməyibsə toxunulmur: saatlı təklif — vaxtdan
+                    # 1 saat sonra; yalnız gün (saatsız, 00:00 kimi saxlanır) və ya
+                    # vaxtsız təklif — həmin günün (sifariş günü) sonuna qədər
+                    "   and (case"
+                    "          when o.proposed_at is not null"
+                    "           and (o.proposed_at at time zone 'Asia/Baku')::time <> time '00:00'"
+                    "            then o.proposed_at + interval '60 minutes'"
+                    "          else ((coalesce((o.proposed_at at time zone 'Asia/Baku')::date, opp.date)"
+                    "                 + 1)::timestamp at time zone 'Asia/Baku')"
+                    "        end) < now()"
                     " limit 100"
                 )
             )

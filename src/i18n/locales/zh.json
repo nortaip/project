@@ -845,7 +845,14 @@
         "offer_rejected": "客户拒绝了您的报价——无法再在此对话中发送消息。",
         "order_closed": "订单已关闭——无法再在此对话中发送消息。",
         "no_offer": "请先发送报价，然后再联系客户。",
-        "generic": "无法再在此对话中发送消息。"
+        "generic": "无法再在此对话中发送消息。",
+        "order_cancelled": "订单已取消——无法再在此对话中发送消息。",
+        "order_completed": "订单已完成——无法再在此对话中发送消息。",
+        "you_rejected": "您已拒绝该师傅的报价——对话已关闭。",
+        "you_chose_other": "您已为此订单选择了其他师傅——对话已关闭。",
+        "other_chosen": "客户选择了其他师傅——无法再在此对话中发送消息。",
+        "provider_withdrew": "师傅已撤回报价——对话已关闭。",
+        "offer_withdrawn": "您已撤回报价——对话已关闭。"
       }
     },
     "provider": {

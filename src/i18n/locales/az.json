@@ -845,7 +845,14 @@
         "offer_rejected": "Müştəri təklifinizi rədd etdi — bu söhbətə artıq yazmaq olmur.",
         "order_closed": "Sifariş bağlanıb — bu söhbətə artıq yazmaq olmur.",
         "no_offer": "Müştəriyə yazmaq üçün əvvəlcə təklif göndərin.",
-        "generic": "Bu söhbətə yazmaq artıq mümkün deyil."
+        "generic": "Bu söhbətə yazmaq artıq mümkün deyil.",
+        "order_cancelled": "Sifariş ləğv olunub — bu söhbətə artıq yazmaq olmur.",
+        "order_completed": "Sifariş tamamlanıb — bu söhbətə artıq yazmaq olmur.",
+        "you_rejected": "Bu ustanın təklifini rədd etmisiniz — söhbət bağlanıb.",
+        "you_chose_other": "Bu sifariş üçün başqa usta seçmisiniz — söhbət bağlanıb.",
+        "other_chosen": "Müştəri başqa ustanı seçdi — bu söhbətə artıq yazmaq olmur.",
+        "provider_withdrew": "Usta təklifini geri götürüb — söhbət bağlanıb.",
+        "offer_withdrawn": "Təklifinizi geri götürmüsünüz — söhbət bağlanıb."
       }
     },
     "provider": {

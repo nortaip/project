@@ -44,11 +44,22 @@ def status_for_sqlstate(state: str, authenticated: bool) -> int:
     return 500
 
 
+# Klientə xam baza mətni yox, başa düşülən izah (məhdudiyyətin adına görə)
+_CONSTRAINT_MESSAGES = {
+    "uniq_active_opportunity_per_provider":
+        "Eyni anda yalnız bir işi icra edə bilərsiniz — əvvəlcə davam edən işi bitirin",
+    "provider_reviews_offer_uniq": "Bu işə artıq rəy yazmısınız",
+}
+
+
 def from_pg(exc: BaseException, authenticated: bool) -> ApiError:
     """asyncpg.PostgresError → ApiError."""
     state = getattr(exc, "sqlstate", None) or "XX000"
+    message = getattr(exc, "message", None) or str(exc)
+    constraint = getattr(exc, "constraint_name", None)
+    if constraint in _CONSTRAINT_MESSAGES:
+        message = _CONSTRAINT_MESSAGES[constraint]
     return ApiError(
-        status_for_sqlstate(state, authenticated), state,
-        getattr(exc, "message", None) or str(exc),
+        status_for_sqlstate(state, authenticated), state, message,
         getattr(exc, "detail", None), getattr(exc, "hint", None),
     )

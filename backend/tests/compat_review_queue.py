@@ -134,6 +134,15 @@ async def main() -> None:
               and "artıq təsdiqlənib" in r.json()["message"], r.text[:200])
         r = await c.post("/rest/v1/rpc/admin_review_queue", headers=A(ct), json={})
         check("növbə yalnız adminə açıqdır", r.status_code == 403, r.text[:120])
+
+        print("\n── 6. Təsdiqlənmiş işə şikayət (24 saat ərzində) ──")
+        r = await c.post("/rest/v1/rpc/open_dispute", headers=A(ct), json={
+            "p_opportunity_id": opp, "p_reason": "poor_quality",
+            "p_description": "Kombi yenə işləmir, iş pis görülüb"})
+        check("müştəri təsdiqlənmiş işə şikayət aça bilir (təklif 'completed')",
+              r.status_code == 200 and r.json().get("ok") is True, r.text[:200])
+        check("sifariş 'disputed' oldu", await db.fetchval(
+            "select status from opportunities where id=$1::uuid", opp) == "disputed")
     await db.close()
     print("\nTƏSDİQ NÖVBƏSİ TESTLƏRİ KEÇDİ ✓")
 

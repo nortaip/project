@@ -361,7 +361,9 @@ async def main() -> None:
                     " disable trigger ellit_touch_updated_at"))
                 await db.execute(text(
                     "update opportunities_offers"
-                    "   set updated_at = now() - interval '31 minutes'"
+                    "   set updated_at = now() - interval '31 minutes',"
+                    # gəliş vaxtı + 60 dəq keçib (yeni no-show qaydası)
+                    "       proposed_at = now() - interval '61 minutes'"
                     " where id = :id"), {"id": off_b4})
                 await db.execute(text(
                     "alter table opportunities_offers"
