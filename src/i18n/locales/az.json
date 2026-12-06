@@ -867,5 +867,48 @@
       "rescheduleTitle": "Yeni gəliş günü",
       "rescheduled": "Gəliş günü yeniləndi — müştəri yeni tarixi görəcək."
     }
+  },
+  "custReview": {
+    "rate": "Müştərini qiymətləndir",
+    "badge": "Müştəri haqqında rəy",
+    "title": "{{name}} necə müştəri idi?",
+    "titleGeneric": "Müştəri necə idi?",
+    "privacy": "Bu rəy müştərinin sizə verdiyi rəydən ayrıdır. Şərhinizi yalnız digər ustalar görür, müştəri yalnız ortalama reytinqini görür.",
+    "tapStars": "Ulduzlara toxunub qiymət verin",
+    "rate1": "Çox pis",
+    "rate2": "Pis",
+    "rate3": "Normal",
+    "rate4": "Yaxşı",
+    "rate5": "Əla müştəri!",
+    "whatGood": "Nə xoşunuza gəldi?",
+    "whatBad": "Nə problem oldu?",
+    "commentHint": "Şərh (istəyə bağlı)",
+    "commentHintLow": "Nə baş verdiyini qısaca yazın",
+    "reasonRequired": "1–2 ulduz üçün səbəbi seçin və ya qısaca yazın",
+    "submit": "Göndər",
+    "sent": "Rəyiniz qeydə alındı",
+    "sentBody": "Digər ustalar bu müştərinin sifarişində reytinqi görəcək.",
+    "yours": "Sizin müştəriyə rəyiniz",
+    "fromCustomer": "Müştərinin sizə rəyi",
+    "customerRating": "Müştəri reytinqi",
+    "fromProviders": "Ustaların bu müştəriyə verdiyi qiymətlər",
+    "recent": "Ustaların son rəyləri",
+    "reviewsCount": "{{count}} rəy",
+    "newCustomer": "Yeni müştəri",
+    "myRating": "Ustaların sizə verdiyi reytinq",
+    "myRatingHint": "İş bitəndən sonra ustalar da sizi qiymətləndirir",
+    "myRatingNone": "Hələ qiymət almamısınız",
+    "tag": {
+      "paidOnTime": "Vaxtında ödədi",
+      "polite": "Nəzakətli",
+      "clearTask": "İşi aydın izah etdi",
+      "onTime": "Ünvanda gözləyirdi",
+      "accurateAddress": "Ünvan dəqiq idi",
+      "keptWaiting": "Gözlətdi",
+      "paymentIssue": "Ödənişdə problem",
+      "rude": "Kobud davrandı",
+      "scopeChanged": "İşin həcmini dəyişdi",
+      "wrongAddress": "Ünvan səhv idi"
+    }
   }
 }

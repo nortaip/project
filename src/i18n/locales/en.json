@@ -871,5 +871,48 @@
       "rescheduleTitle": "New visit day",
       "rescheduled": "Visit day updated — the customer will see the new date."
     }
+  },
+  "custReview": {
+    "rate": "Rate the customer",
+    "badge": "Review of the customer",
+    "title": "How was {{name}} as a customer?",
+    "titleGeneric": "How was the customer?",
+    "privacy": "This review is separate from the customer's review of you. Only other providers see your comment; the customer sees only the average rating.",
+    "tapStars": "Tap the stars to rate",
+    "rate1": "Very bad",
+    "rate2": "Bad",
+    "rate3": "Okay",
+    "rate4": "Good",
+    "rate5": "Great customer!",
+    "whatGood": "What went well?",
+    "whatBad": "What went wrong?",
+    "commentHint": "Comment (optional)",
+    "commentHintLow": "Briefly describe what happened",
+    "reasonRequired": "For 1–2 stars, pick or briefly write a reason",
+    "submit": "Submit",
+    "sent": "Review saved",
+    "sentBody": "Other providers will see the rating on this customer's orders.",
+    "yours": "Your review of the customer",
+    "fromCustomer": "Customer's review of you",
+    "customerRating": "Customer rating",
+    "fromProviders": "Ratings this customer got from providers",
+    "recent": "Latest provider reviews",
+    "reviewsCount": "{{count}} reviews",
+    "newCustomer": "New customer",
+    "myRating": "Your rating from providers",
+    "myRatingHint": "Providers rate customers after the job too",
+    "myRatingNone": "No ratings yet",
+    "tag": {
+      "paidOnTime": "Paid on time",
+      "polite": "Polite",
+      "clearTask": "Explained the task clearly",
+      "onTime": "Was waiting on site",
+      "accurateAddress": "Accurate address",
+      "keptWaiting": "Kept me waiting",
+      "paymentIssue": "Payment problem",
+      "rude": "Rude",
+      "scopeChanged": "Changed the scope",
+      "wrongAddress": "Wrong address"
+    }
   }
 }
