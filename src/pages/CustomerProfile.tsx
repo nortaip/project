@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { customerRatings, type CustomerRating } from '../lib/customerReviews';
+import { Stars } from '../components/customerReview/CustomerReview';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -84,6 +86,8 @@ export default function CustomerProfile() {
     spent: number;
   }>({ total: 0, completed: 0, spent: 0 });
   const [oppCount, setOppCount] = useState(0);
+  /** Ustaların bu müştəriyə verdiyi ortalama reytinq (şərhlər müştəriyə göstərilmir) */
+  const [myRating, setMyRating] = useState<CustomerRating | null>(null);
   const [loading, setLoading] = useState(true);
   // Usta müraciəti: 'none' | 'pending' | 'rejected' (müştəri üçün), usta üçün redaktə
   const [proRequest, setProRequest] = useState<'none' | 'pending' | 'rejected'>('none');
@@ -154,6 +158,9 @@ export default function CustomerProfile() {
           pick((authUser as unknown as { phone?: string })?.phone),
       };
       setProfile(merged);
+      if (authUser?.id) {
+        void customerRatings([authUser.id]).then((r) => setMyRating(r[authUser.id] ?? null));
+      }
 
       const list = (bResp.data ?? []) as unknown as BookingSummary[];
       setBookings(list);
@@ -289,6 +296,31 @@ export default function CustomerProfile() {
           icon={<Star size={18} />}
         />
       </div>
+
+      {/* Ustaların müştəriyə verdiyi reytinq — müştəri yalnız ortalamanı görür */}
+      {(profile.role !== 'provider' || (myRating?.reviews ?? 0) > 0) && (
+        <div className="mb-5 flex items-center gap-3 p-4 rounded-2xl border border-teal-200 bg-white">
+          <span className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 bg-teal-50 text-teal-600">
+            <ShieldCheck size={22} />
+          </span>
+          <div className="flex-1 min-w-0">
+            <p className="font-extrabold text-ink">{t('custReview.myRating')}</p>
+            <p className="text-xs text-muted">
+              {myRating && myRating.reviews > 0
+                ? t('custReview.reviewsCount', { count: myRating.reviews })
+                : t('custReview.myRatingNone')}
+              {' · '}
+              {t('custReview.myRatingHint')}
+            </p>
+          </div>
+          {myRating && myRating.reviews > 0 && (
+            <div className="text-right shrink-0">
+              <div className="text-2xl font-black text-teal-600">{myRating.rating.toFixed(1)}</div>
+              <Stars value={myRating.rating} size={12} />
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Usta olmaq / ustanın sahələri — hansı yolla daxil olmasından asılı deyil */}
       {profile.role === 'provider' ? (

@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { message } from 'antd';
+import AdminCustomerReviews from '../components/customerReview/AdminCustomerReviews';
 import { supabase, API_BASE_URL } from '../lib/supabase';
 import ProviderDetailsForm, {
   emptyProviderDetails,
@@ -765,6 +766,8 @@ function EditModal({
           <p className="mb-2 text-xs font-bold text-muted uppercase tracking-wide">Usta məlumatı</p>
           <ProviderDetailsForm value={details} onChange={setDetails} />
         </div>
+
+        <AdminCustomerReviews customerId={user.id} />
 
         <div className="flex gap-3">
           <Button

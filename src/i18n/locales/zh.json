@@ -867,5 +867,48 @@
       "rescheduleTitle": "新的上门日期",
       "rescheduled": "上门日期已更新——客户将看到新日期。"
     }
+  },
+  "custReview": {
+    "rate": "评价客户",
+    "badge": "对客户的评价",
+    "title": "{{name}} 是怎样的客户？",
+    "titleGeneric": "客户怎么样？",
+    "privacy": "此评价与客户对您的评价分开。评论仅其他师傅可见，客户只能看到平均评分。",
+    "tapStars": "点击星星评分",
+    "rate1": "很差",
+    "rate2": "差",
+    "rate3": "一般",
+    "rate4": "好",
+    "rate5": "优秀的客户！",
+    "whatGood": "哪些方面满意？",
+    "whatBad": "出了什么问题？",
+    "commentHint": "评论（可选）",
+    "commentHintLow": "请简要说明发生了什么",
+    "reasonRequired": "1–2 星请选择或简要写明原因",
+    "submit": "提交",
+    "sent": "评价已保存",
+    "sentBody": "其他师傅将在该客户的订单中看到评分。",
+    "yours": "您对客户的评价",
+    "fromCustomer": "客户对您的评价",
+    "customerRating": "客户评分",
+    "fromProviders": "师傅们给该客户的评分",
+    "recent": "师傅的最新评价",
+    "reviewsCount": "{{count}} 条评价",
+    "newCustomer": "新客户",
+    "myRating": "师傅给您的评分",
+    "myRatingHint": "工作结束后师傅也会评价客户",
+    "myRatingNone": "暂无评分",
+    "tag": {
+      "paidOnTime": "按时付款",
+      "polite": "有礼貌",
+      "clearTask": "任务说明清楚",
+      "onTime": "在地址等候",
+      "accurateAddress": "地址准确",
+      "keptWaiting": "让人久等",
+      "paymentIssue": "付款有问题",
+      "rude": "态度粗鲁",
+      "scopeChanged": "更改了工作范围",
+      "wrongAddress": "地址错误"
+    }
   }
 }

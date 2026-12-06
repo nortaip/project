@@ -7,8 +7,11 @@ import {
   MapPin,
   Star,
   Trophy,
+  UserRound,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { myCustomerReviews, type MyCustomerReview } from '../lib/customerReviews';
+import { RateCustomerModal, Stars } from '../components/customerReview/CustomerReview';
 import {
   Card,
   EmptyState,
@@ -19,8 +22,16 @@ interface WonOffer {
   id: string;
   offer_amount: number;
   created_at: string;
-  opportunity: { title: string; location: string | null; completed_at: string | null } | null;
+  opportunity: {
+    title: string;
+    location: string | null;
+    completed_at: string | null;
+    created_by: string | null;
+  } | null;
   provider_reviews: { rating: number; comment: string }[] | null;
+  /** ustanın müştəriyə verdiyi rəy (customer_reviews — ayrıca) */
+  my_review?: MyCustomerReview | null;
+  customer_name?: string | null;
 }
 
 export default function WonPage() {
@@ -38,7 +49,7 @@ export default function WonPage() {
           id,
           offer_amount,
           created_at,
-          opportunity:opportunities!fk_opportunity(title, location, completed_at),
+          opportunity:opportunities!fk_opportunity(title, location, completed_at, created_by),
           provider_reviews(rating, comment)
         `,
       )
@@ -50,9 +61,20 @@ export default function WonPage() {
       setError(`Yükləmə xətası: ${fetchErr.message}`);
       return [];
     }
-    return ((data ?? []) as unknown as WonOffer[]).map((d) => ({
+    const rows = (data ?? []) as unknown as WonOffer[];
+    const customerIds = [...new Set(rows.map((d) => d.opportunity?.created_by).filter(Boolean))] as string[];
+    const [mine, names] = await Promise.all([
+      myCustomerReviews(rows.map((d) => d.id)),
+      customerIds.length
+        ? supabase.from('profiles').select('id, name').in('id', customerIds)
+        : Promise.resolve({ data: [] as { id: string; name: string | null }[] }),
+    ]);
+    const nameById = new Map(((names.data ?? []) as { id: string; name: string | null }[]).map((p) => [p.id, p.name]));
+    return rows.map((d) => ({
       ...d,
       provider_reviews: d.provider_reviews ?? [],
+      my_review: mine[d.id] ?? null,
+      customer_name: d.opportunity?.created_by ? nameById.get(d.opportunity.created_by) ?? null : null,
     }));
   };
 
@@ -116,7 +138,11 @@ export default function WonPage() {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {offers.map((offer) => (
-            <WonCard key={offer.id} offer={offer} />
+            <WonCard
+              key={offer.id}
+              offer={offer}
+              onRated={async () => userId && setOffers(await fetchWon(userId))}
+            />
           ))}
         </div>
       )}
@@ -124,8 +150,10 @@ export default function WonPage() {
   );
 }
 
-function WonCard({ offer }: { offer: WonOffer }) {
+function WonCard({ offer, onRated }: { offer: WonOffer; onRated: () => void }) {
+  const { t } = useTranslation();
   const review = offer.provider_reviews?.[0];
+  const [rating, setRating] = useState(false);
 
   return (
     <Card variant="default" padding="md" className="flex flex-col gap-3">
@@ -164,7 +192,7 @@ function WonCard({ offer }: { offer: WonOffer }) {
         <div className="p-4 rounded-2xl bg-warning/5 border border-warning/20">
           <div className="flex items-center gap-2 mb-1.5">
             <span className="text-xs uppercase font-bold tracking-wide text-muted">
-              Müştəri reytinqi
+              {t('custReview.fromCustomer')}
             </span>
             <div className="inline-flex items-center gap-1">
               {[...Array(5)].map((_, i) => (
@@ -187,6 +215,42 @@ function WonCard({ offer }: { offer: WonOffer }) {
             </p>
           )}
         </div>
+      )}
+
+      {/* Ustanın müştəriyə rəyi — müştərinin rəyindən ayrıdır */}
+      <div className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-teal-50/60 border border-teal-100">
+        <span className="inline-flex items-center gap-1.5 text-xs uppercase font-bold tracking-wide text-teal-700">
+          <UserRound size={13} />
+          {t('custReview.yours')}
+        </span>
+        {offer.my_review ? (
+          <span className="inline-flex items-center gap-1.5" title={offer.my_review.comment ?? ''}>
+            <Stars value={offer.my_review.rating} />
+            <span className="text-xs font-bold text-ink-soft">{offer.my_review.rating}/5</span>
+          </span>
+        ) : offer.opportunity?.created_by ? (
+          <button
+            type="button"
+            onClick={() => setRating(true)}
+            className="px-3 py-1.5 rounded-xl bg-teal-600 text-white text-xs font-extrabold hover:bg-teal-700"
+          >
+            {t('custReview.rate')}
+          </button>
+        ) : (
+          <span className="text-xs text-muted">—</span>
+        )}
+      </div>
+      {rating && (
+        <RateCustomerModal
+          offerId={offer.id}
+          customerName={offer.customer_name}
+          jobTitle={offer.opportunity?.title}
+          onClose={() => setRating(false)}
+          onDone={() => {
+            setRating(false);
+            onRated();
+          }}
+        />
       )}
 
       <div className="flex items-end justify-between pt-3 border-t border-border">

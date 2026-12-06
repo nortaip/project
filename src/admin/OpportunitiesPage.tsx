@@ -31,6 +31,8 @@ import {
   type QLabels,
 } from './opportunityUtils';
 import { formatYmd } from '../lib/offerTerms';
+import { customerRatings, type CustomerRating } from '../lib/customerReviews';
+import { CustomerRatingBadge, CustomerRatingModal } from '../components/customerReview/CustomerReview';
 
 interface Opportunity {
   id: string;
@@ -44,6 +46,7 @@ interface Opportunity {
   extra_answers: string;
   budget?: number | null;
   created_at: string;
+  created_by?: string | null;
 }
 
 interface NamedRow {
@@ -54,6 +57,10 @@ interface NamedRow {
 export default function OpportunitiesPage() {
   const { t } = useTranslation();
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
+  // Ustaların müştəriyə verdiyi reytinq (customer_reviews) — created_by → ortalama
+  const [ratings, setRatings] = useState<Record<string, CustomerRating>>({});
+  const [ratingsReady, setRatingsReady] = useState(false);
+  const [ratingOf, setRatingOf] = useState<string | null>(null);
   const [categories, setCategories] = useState<NamedRow[]>([]);
   const [subcategories, setSubcategories] = useState<(NamedRow & { category_id?: string })[]>([]);
   const [specialties, setSpecialties] = useState<string[]>([]);
@@ -103,7 +110,12 @@ export default function OpportunitiesPage() {
       if (error) {
         console.error('Opportunities fetch error:', error);
       } else {
-        setOpportunities((data as Opportunity[]) ?? []);
+        const rows = (data as Opportunity[]) ?? [];
+        setOpportunities(rows);
+        void customerRatings(rows.map((o) => o.created_by ?? '')).then((r) => {
+          setRatings(r);
+          setRatingsReady(true);
+        });
       }
       setLoading(false);
     };
@@ -235,6 +247,14 @@ export default function OpportunitiesPage() {
                 onActivate={() => setActiveId(op.id)}
                 onBid={() => setSelected(op)}
                 onDetail={() => setDetailOf(op)}
+                customerBadge={
+                  ratingsReady && op.created_by ? (
+                    <CustomerRatingBadge
+                      rating={ratings[op.created_by]}
+                      onClick={() => setRatingOf(op.created_by ?? null)}
+                    />
+                  ) : null
+                }
               />
             ))}
           </div>
@@ -271,6 +291,7 @@ export default function OpportunitiesPage() {
           onBid={() => setSelected(detailOf)}
         />
       )}
+      {ratingOf && <CustomerRatingModal customerId={ratingOf} onClose={() => setRatingOf(null)} />}
     </div>
   );
 }
@@ -286,6 +307,7 @@ function OpportunityCard({
   onActivate,
   onBid,
   onDetail,
+  customerBadge,
 }: {
   op: Opportunity;
   active: boolean;
@@ -296,6 +318,7 @@ function OpportunityCard({
   onActivate: () => void;
   onBid: () => void;
   onDetail: () => void;
+  customerBadge?: React.ReactNode;
 }) {
   const { t } = useTranslation();
   const completed = op.status === 'completed';
@@ -386,6 +409,8 @@ function OpportunityCard({
           ))}
         </div>
       )}
+
+      {customerBadge && <div className="flex">{customerBadge}</div>}
 
       {/* Footer — sifarişin tarixi müştərinin İSTƏDİYİ gündür (ustanın gəliş günü təklifdə seçilir) */}
       <div className="flex items-center justify-between gap-3 pt-2 border-t border-border text-xs text-muted">
