@@ -20,7 +20,8 @@ Müştəri:
   store_panel_ledger(p_store_id, p_limit?)
 Admin:
   admin_store_list()  admin_store_save(p_store)  admin_store_detail(p_store_id)
-  admin_store_set_owner(p_store_id, p_email, p_password?, p_name?, p_role?)
+  admin_store_set_owner(p_store_id, p_email? | p_user_id?, p_password?, p_name?, p_role?)
+  admin_store_user_search(p_query?, p_store_id?, p_limit?)  — panel girişi üçün istifadəçi seçimi
   admin_store_remove_member(p_store_id, p_user_id)
   admin_store_orders(p_store_id?, p_status?, p_limit?)  admin_store_order(p_order_id)
   admin_store_order_set_status(p_order_id, p_status, p_reason)
@@ -220,11 +221,18 @@ async def admin_store_detail(a: AdminCtx, p_store_id):
 @rpc("admin_store_set_owner", admin=True)
 @_db_admin
 @_wrap
-async def admin_store_set_owner(a: AdminCtx, p_store_id, p_email, p_password=None,
-                                p_name=None, p_role="owner"):
+async def admin_store_set_owner(a: AdminCtx, p_store_id, p_email=None, p_password=None,
+                                p_name=None, p_role="owner", p_user_id=None):
     return await svc.admin_set_owner(a.db, admin_id=a.admin.id, store_id=p_store_id,
                                      email=p_email, password=p_password, name=p_name,
-                                     role=p_role)
+                                     role=p_role, user_id=p_user_id)
+
+
+@rpc("admin_store_user_search", admin=True)
+@_db_admin
+@_wrap
+async def admin_store_user_search(a: AdminCtx, p_query=None, p_store_id=None, p_limit=20):
+    return await svc.admin_user_search(a.db, query=p_query, store_id=p_store_id, limit=p_limit)
 
 
 @rpc("admin_store_remove_member", admin=True)

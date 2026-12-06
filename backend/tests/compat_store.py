@@ -115,6 +115,49 @@ async def main() -> None:
         check("panel: öz şirkəti görünür", r.status_code == 200 and len(r.json()) == 1
               and r.json()[0]["id"] == sid and r.json()[0]["member_role"] == "owner", r.text[:200])
 
+        print("\n── 1b. Admin panel hesabını istifadəçilərdən seçir ──")
+        r = await rpc(ct, "admin_store_user_search", p_query="Aysel")
+        check("müştəri istifadəçi axtara bilmir", r.status_code == 403, r.text[:120])
+        r = await rpc(at, "admin_store_user_search", p_query="aysel", p_store_id=sid2)
+        rows = r.json()
+        check("adla tapılır (telefonu ilə, üzv deyil)", r.status_code == 200
+              and [x["id"] for x in rows] == [cust] and rows[0]["phone"] == "+994501112233"
+              and rows[0]["is_member"] is False and rows[0]["stores"] == 0, r.text[:300])
+        r = await rpc(at, "admin_store_user_search", p_query="050 111 22 33")
+        check("telefonla (050 111 22 33) tapılır", [x["id"] for x in r.json()] == [cust],
+              r.text[:300])
+        r = await rpc(at, "admin_store_user_search", p_query="DIGER@", p_store_id=sid2)
+        check("e-poçtla tapılır, artıq üzv olduğu işarələnir",
+              [(x["id"], x["is_member"], x["stores"]) for x in r.json()] == [(other, True, 1)],
+              r.text[:300])
+        r = await rpc(at, "admin_store_user_search", p_query="100%_")
+        check("xüsusi simvollar sorğunu pozmur", r.status_code == 200 and r.json() == [],
+              r.text[:200])
+        r = await rpc(at, "admin_store_user_search")
+        check("boş sorğu — son istifadəçilər", r.status_code == 200 and len(r.json()) >= 4,
+              r.text[:200])
+        tel_only = await db.fetchval(
+            "insert into users (phone, role) values ('+994507778899', 'customer') returning id::text")
+        await db.execute("insert into profiles (id, name, role, phone_number)"
+                         " values ($1::uuid, 'Telefon Müştəri', 'customer', '+994507778899')",
+                         tel_only)
+        r = await rpc(at, "admin_store_set_owner", p_store_id=sid2, p_user_id=tel_only,
+                      p_role="staff")
+        check("e-poçtu olmayan istifadəçiyə ID ilə giriş verilir",
+              r.status_code == 200 and not r.json()["created"] and r.json()["email"] is None
+              and r.json()["role"] == "staff", r.text[:200])
+        n = await db.fetchval("select count(*) from store_members where store_id=$1::uuid"
+                              " and user_id=$2::uuid and role='staff'", sid2, tel_only)
+        check("üzv kimi yazıldı", n == 1)
+        await db.execute("update users set is_active=false where id=$1::uuid", tel_only)
+        r = await rpc(at, "admin_store_user_search", p_query="Telefon Müştəri")
+        check("bloklanmış hesab axtarışda görünmür", r.json() == [], r.text[:200])
+        r = await rpc(at, "admin_store_set_owner", p_store_id=sid2, p_user_id=tel_only)
+        check("bloklanmış hesaba giriş verilmir", r.status_code == 400, r.text[:200])
+        r = await rpc(at, "admin_store_set_owner", p_store_id=sid2,
+                      p_user_id="00000000-0000-4000-8000-000000000000")
+        check("olmayan istifadəçi — 404", r.status_code == 404, r.text[:200])
+
         print("\n── 2. Şirkət məhsul əlavə edir ──")
         r = await rpc(st, "store_panel_product_save", p_store_id=sid, p_product={
             "title": "Qulaqlıq", "price": 20, "discount_pct": 10, "stock": 5,
