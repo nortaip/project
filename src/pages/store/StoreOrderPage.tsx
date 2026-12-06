@@ -101,7 +101,8 @@ export default function StoreOrderPage() {
             <ol className="space-y-0">
               {TRACK_STEPS.map((s, i) => {
                 const at = reached(s.status);
-                const done = !!at;
+                // Mağaza addımı ötürə bilər (hazırlanır → birbaşa kuryerə)
+                const done = !!at || i <= TRACK_STEPS.findIndex((x) => x.status === o.status);
                 const last = i === TRACK_STEPS.length - 1;
                 return (
                   <li key={s.status} className="flex gap-3">
