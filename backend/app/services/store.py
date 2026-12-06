@@ -888,7 +888,7 @@ async def admin_list(db: AsyncSession) -> list[dict]:
     rows = (await db.execute(text(
         "select s.*, "
         "  (select coalesce(json_agg(json_build_object('user_id', u.id, 'email', u.email,"
-        "          'name', p.name, 'role', m.role) order by m.created_at), '[]'::json)"
+        "          'name', p.name, 'phone', coalesce(p.phone_number, u.phone), 'role', m.role) order by m.created_at), '[]'::json)"
         "     from store_members m join users u on u.id = m.user_id"
         "     left join profiles p on p.id = u.id where m.store_id = s.id) as members,"
         "  (select count(*) from store_products p where p.store_id = s.id)::int as product_count,"
@@ -963,8 +963,11 @@ async def admin_save(db: AsyncSession, *, admin_id, data: Any) -> dict:
     return next(s for s in await admin_list(db) if s["id"] == sid)
 
 
-async def admin_set_owner(db: AsyncSession, *, admin_id, store_id, email, password=None,
-                          name=None, role="owner") -> dict:
+async def admin_set_owner(db: AsyncSession, *, admin_id, store_id, email=None, password=None,
+                          name=None, role="owner", user_id=None) -> dict:
+    """Şirkətə panel girişi verir. [user_id] — mövcud istifadəçini siyahıdan
+    seçəndə (e-poçtu olmayan, telefonla qeydiyyatlı hesab da ola bilər);
+    əks halda [email] üzrə tapılır, yoxdursa yeni hesab yaradılır."""
     from sqlalchemy import select
 
     from app.api.v1.auth import AuthFailure, create_account
@@ -973,12 +976,19 @@ async def admin_set_owner(db: AsyncSession, *, admin_id, store_id, email, passwo
     sid = _uuid(store_id, "mağaza")
     if (await db.execute(text("select 1 from stores where id = :s"), {"s": sid})).first() is None:
         raise StoreNotFound("Mağaza tapılmadı")
-    mail = (str(email or "").strip().lower())
-    if "@" not in mail or len(mail) > 254 or " " in mail:
-        raise StoreError("E-poçt düzgün deyil")
     if role not in ("owner", "staff"):
         role = "owner"
-    user = (await db.execute(select(User).where(User.email == mail))).scalar_one_or_none()
+    if user_id:
+        user = (await db.execute(select(User).where(
+            User.id == _uuid(user_id, "istifadəçi")))).scalar_one_or_none()
+        if user is None:
+            raise StoreNotFound("İstifadəçi tapılmadı")
+        mail = user.email or ""
+    else:
+        mail = (str(email or "").strip().lower())
+        if "@" not in mail or len(mail) > 254 or " " in mail:
+            raise StoreError("E-poçt düzgün deyil")
+        user = (await db.execute(select(User).where(User.email == mail))).scalar_one_or_none()
     created = False
     if user is None:
         pw = str(password or "")
@@ -1009,7 +1019,44 @@ async def admin_set_owner(db: AsyncSession, *, admin_id, store_id, email, passwo
                                 "olun.", sid, "/magaza-panel")
         await db.commit()
         _send(notices)
-    return {"user_id": str(user.id), "email": mail, "created": created, "role": role}
+    return {"user_id": str(user.id), "email": mail or None, "created": created, "role": role}
+
+
+async def admin_user_search(db: AsyncSession, *, query=None, store_id=None, limit=20) -> list[dict]:
+    """Panel girişi vermək üçün istifadəçi axtarışı: ad, e-poçt və ya telefon.
+    Boş sorğu — son qeydiyyatdan keçənlər. Bloklanmış hesablar göstərilmir.
+    [store_id] verilərsə, artıq həmin mağazanın üzvü olanlar işarələnir."""
+    q = str(query or "").strip()[:80]
+    try:
+        n = max(1, min(int(limit or 20), 50))
+    except (TypeError, ValueError):
+        n = 20
+    params: dict[str, Any] = {"n": n}
+    where = "u.is_active"
+    if q:
+        like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        params["q"] = like
+        # 050 123 45 67 → 501234567 (bazada +994501234567 kimi saxlanılır)
+        digits = "".join(ch for ch in q if ch.isdigit()).lstrip("0")
+        cond = ["u.email ilike :q", "p.name ilike :q", "p.phone_number ilike :q", "u.phone ilike :q"]
+        if len(digits) >= 4:
+            # "050 123 45 67" kimi yazılışlar da tapılsın
+            params["d"] = "%" + digits + "%"
+            cond.append("regexp_replace(coalesce(p.phone_number, u.phone, ''), '\\D', '', 'g') like :d")
+        where += " and (" + " or ".join(cond) + ")"
+    member = "false"
+    if store_id:
+        params["s"] = _uuid(store_id, "mağaza")
+        member = ("exists (select 1 from store_members m where m.store_id = :s"
+                  " and m.user_id = u.id)")
+    rows = (await db.execute(text(
+        f"select u.id, u.email, coalesce(p.name, '') as name, "
+        f"       coalesce(p.phone_number, u.phone) as phone, p.avatar_url, "
+        f"       coalesce(p.role, u.role) as role, {member} as is_member, "
+        f"       (select count(*) from store_members m2 where m2.user_id = u.id)::int as stores "
+        f"  from users u left join profiles p on p.id = u.id "
+        f" where {where} order by u.created_at desc limit :n"), params)).mappings()
+    return [dict(r) for r in rows]
 
 
 async def admin_remove_member(db: AsyncSession, *, admin_id, store_id, user_id) -> dict:

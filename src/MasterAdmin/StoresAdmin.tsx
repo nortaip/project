@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { Button, Card, EmptyState } from '../components/ui';
 import AdminLayout from './AdminLayout';
+import StoreUserPicker, { emptyOwner, ownerArgs, ownerFilled, type OwnerValue } from './StoreUserPicker';
 import { OrderView, StatusBadge } from '../components/store/OrderView';
 import { azn, errMsg, fmtDate, Ledger, OrderDetail, OrderRow, storeRpc } from '../lib/store';
 
@@ -31,6 +32,7 @@ interface Member {
   user_id: string;
   email: string | null;
   name: string | null;
+  phone: string | null;
   role: 'owner' | 'staff';
 }
 
@@ -295,12 +297,12 @@ function StoreForm({
     card_enabled: initial.card_enabled ?? true,
     is_active: initial.is_active ?? true,
   });
-  const [owner, setOwner] = useState({ email: '', password: '', name: '' });
+  const [owner, setOwner] = useState<OwnerValue>(emptyOwner);
   const [busy, setBusy] = useState(false);
   const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
 
   const save = async () => {
-    if (isNew && owner.email && owner.password && owner.password.length < 8) {
+    if (isNew && owner.mode === 'new' && owner.password && owner.password.length < 8) {
       message.error('Şifrə ən azı 8 simvol olmalıdır');
       return;
     }
@@ -314,13 +316,11 @@ function StoreForm({
           delivery_fee: f.delivery_fee.replace(',', '.') || '0',
         },
       });
-      if (isNew && owner.email.trim()) {
+      if (isNew && ownerFilled(owner)) {
         try {
           const r = await storeRpc<{ created: boolean }>('admin_store_set_owner', {
             p_store_id: saved.id,
-            p_email: owner.email.trim(),
-            p_password: owner.password || null,
-            p_name: owner.name || null,
+            ...ownerArgs(owner),
           });
           message.success(r.created ? 'Şirkət və panel hesabı yaradıldı' : 'Şirkət yaradıldı, mövcud hesaba giriş verildi');
         } catch (e) {
@@ -377,14 +377,10 @@ function StoreForm({
               <UserPlus size={16} /> Şirkətin panel hesabı
             </p>
             <p className="text-xs text-muted">
-              Şirkət bu e-poçt və şifrə ilə ellit.az/magaza-panel ünvanından daxil olacaq. E-poçt artıq qeydiyyatdadırsa
-              şifrə lazım deyil — mövcud hesaba giriş verilir.
+              Şirkət ellit.az/magaza-panel ünvanından bu hesabla daxil olacaq. Mövcud istifadəçini seçin və ya yeni
+              hesab yaradın.
             </p>
-            <input className={inputCls} type="email" placeholder="E-poçt" value={owner.email} onChange={(e) => setOwner({ ...owner, email: e.target.value })} />
-            <div className="grid grid-cols-2 gap-2">
-              <input className={inputCls} type="text" placeholder="Şifrə (min. 8)" value={owner.password} onChange={(e) => setOwner({ ...owner, password: e.target.value })} />
-              <input className={inputCls} placeholder="Ad (istəyə bağlı)" value={owner.name} onChange={(e) => setOwner({ ...owner, name: e.target.value })} />
-            </div>
+            <StoreUserPicker value={owner} onChange={setOwner} />
           </div>
         )}
         <div className="flex justify-end gap-2 pt-2">
@@ -423,7 +419,8 @@ function StoreDetail({
   const [tab, setTab] = useState<'orders' | 'balance' | 'members'>('orders');
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [adj, setAdj] = useState({ amount: '', kind: 'payout', note: '' });
-  const [member, setMember] = useState({ email: '', password: '', role: 'staff' });
+  const [member, setMember] = useState<OwnerValue>(emptyOwner);
+  const [memberRole, setMemberRole] = useState<'owner' | 'staff'>('staff');
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -485,12 +482,11 @@ function StoreDetail({
     try {
       const r = await storeRpc<{ created: boolean }>('admin_store_set_owner', {
         p_store_id: storeId,
-        p_email: member.email.trim(),
-        p_password: member.password || null,
-        p_role: member.role,
+        ...ownerArgs(member),
+        p_role: memberRole,
       });
       message.success(r.created ? 'Hesab yaradıldı və giriş verildi' : 'Mövcud hesaba giriş verildi');
-      setMember({ email: '', password: '', role: 'staff' });
+      setMember({ ...emptyOwner(), mode: member.mode });
       void load();
     } catch (e) {
       message.error(errMsg(e));
@@ -500,7 +496,7 @@ function StoreDetail({
   };
 
   const removeMember = async (m: Member) => {
-    if (!window.confirm(`${m.email} paneldən çıxarılsın?`)) return;
+    if (!window.confirm(`${m.name || m.email || m.phone} paneldən çıxarılsın?`)) return;
     try {
       await storeRpc('admin_store_remove_member', { p_store_id: storeId, p_user_id: m.user_id });
       void load();
@@ -642,8 +638,8 @@ function StoreDetail({
               {s.members.map((m) => (
                 <div key={m.user_id} className="px-4 py-3 flex items-center gap-3">
                   <div className="flex-1 min-w-0">
-                    <p className="font-bold text-ink truncate">{m.name || m.email}</p>
-                    <p className="text-xs text-muted truncate">{m.email}</p>
+                    <p className="font-bold text-ink truncate">{m.name || m.email || m.phone}</p>
+                    <p className="text-xs text-muted truncate">{[m.email, m.phone].filter(Boolean).join(' · ')}</p>
                   </div>
                   <span className="text-xs font-bold px-2 py-1 rounded-lg bg-surface-alt text-ink-soft">
                     {m.role === 'owner' ? 'Sahib' : 'İşçi'}
@@ -659,13 +655,12 @@ function StoreDetail({
             <p className="font-extrabold text-ink flex items-center gap-2">
               <UserPlus size={16} /> Hesab əlavə et
             </p>
-            <input className={inputCls} type="email" placeholder="E-poçt" value={member.email} onChange={(e) => setMember({ ...member, email: e.target.value })} />
-            <input className={inputCls} placeholder="Şifrə (yalnız yeni hesab üçün)" value={member.password} onChange={(e) => setMember({ ...member, password: e.target.value })} />
-            <select className={inputCls} value={member.role} onChange={(e) => setMember({ ...member, role: e.target.value })}>
+            <StoreUserPicker value={member} onChange={setMember} storeId={storeId} />
+            <select className={inputCls} value={memberRole} onChange={(e) => setMemberRole(e.target.value as 'owner' | 'staff')}>
               <option value="owner">Sahib</option>
               <option value="staff">İşçi</option>
             </select>
-            <Button className="w-full" disabled={busy || !member.email.includes('@')} onClick={addMember}>
+            <Button className="w-full" disabled={busy || !ownerFilled(member)} onClick={addMember}>
               Giriş ver
             </Button>
           </Card>
