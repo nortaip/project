@@ -27,22 +27,61 @@ _SYSTEM_ROLE = "system"   # money.* bu rolu dövri iş kimi tanıyır
 _SYSTEM_ID = None         # ledger-də created_by boş qalır (insan aktyor yoxdur)
 
 
+# Kartla ödənişli təklifin escrow-u (müştərinin kilidlənmiş pulu) var
+_HAS_ESCROW = ("exists (select 1 from transactions t where t.related_id = o.id::text"
+               " and t.type = 'escrow_lock')")
+_DUE = (" from opportunities_offers o"
+        " join opportunities opp on opp.id = o.opportunity_id"
+        " where opp.status = 'completed'"
+        "   and opp.completed_at < now() - interval '24 hours'"
+        "   and o.status = 'accepted'"
+        "   and o.escrow_released_at is null"
+        "   and not exists (select 1 from disputes d"
+        "     where d.opportunity_id = opp.id"
+        "       and d.status in ('open','under_review'))")
+
+
+async def _alert_missing_escrow(db) -> int:
+    """Kartla ödənişli, amma escrow qeydi olmayan təklif (köhnə/köçürülmüş
+    verilənlər və ya ödənişsiz qəbul) avtomatik açıla bilməz. Əvvəl hər 5
+    dəqiqədə təkrar cəhd olunub jurnala xəbərdarlıq yazılırdı — indi
+    adminlərə BİR DƏFƏ bildiriş gedir və təkrar cəhd olunmur."""
+    from app.services.admin_order_chat import order_code
+
+    rows = (await db.execute(text(
+        "select o.id, o.offer_amount, opp.title, opp.created_at" + _DUE +
+        "   and o.payment_method = 'card' and not " + _HAS_ESCROW +
+        "   and not exists (select 1 from notifications n where n.type = 'admin_request'"
+        "     and n.kind = 'escrow_missing' and n.related_id = o.id::text)"
+        " limit 20"))).all()
+    for r in rows:
+        code = order_code(r.id, r.created_at)
+        await db.execute(text(
+            "select public.ellit_notify_admins('escrow_missing', :t, :b, :r,"
+            " '/Administrator/opportunities')"),
+            {"t": "Ödəniş avtomatik köçürülmədi",
+             "b": f"Sifariş «{r.title}» tamamlanıb, amma kartla ödənişin qeydi "
+                  f"(escrow) tapılmadı — ustaya {r.offer_amount} ₼ avtomatik keçmədi. "
+                  f"Təklif {str(r.id)[:8]}, yoxlayın.",
+             "r": str(r.id)})
+        log.warning("auto-release: escrow yoxdur, adminə bildirildi (offer %s, %s)",
+                    r.id, code)
+    if rows:
+        await db.commit()
+    return len(rows)
+
+
 async def auto_release_completed_escrow() -> int:
     """completed + 24 saat + mübahisəsiz → escrow avtomatik açılır."""
     done = 0
     async with SessionLocal() as db:
+        await _alert_missing_escrow(db)
         rows = (
             await db.execute(
                 text(
-                    "select o.id from opportunities_offers o"
-                    " join opportunities opp on opp.id = o.opportunity_id"
-                    " where opp.status = 'completed'"
-                    "   and opp.completed_at < now() - interval '24 hours'"
-                    "   and o.status = 'accepted'"
-                    "   and o.escrow_released_at is null"
-                    "   and not exists (select 1 from disputes d"
-                    "     where d.opportunity_id = opp.id"
-                    "       and d.status in ('open','under_review'))"
+                    "select o.id" + _DUE +
+                    # escrow-u olmayan kart təklifi təkrar-təkrar cəhd olunmasın
+                    "   and (o.payment_method is distinct from 'card' or " + _HAS_ESCROW + ")"
                     " limit 100"
                 )
             )
