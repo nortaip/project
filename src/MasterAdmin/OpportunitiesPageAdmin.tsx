@@ -10,10 +10,12 @@ import {
   Eye,
   Loader2,
   ShieldCheck,
+  MessageCircle,
 } from 'lucide-react';
 import { message } from 'antd';
 import { supabase } from '../lib/supabase';
 import { OpportunityDetailsModal } from './EditOfferModal';
+import AdminOrderChat from './AdminOrderChat';
 
 interface Opportunity {
   id: string;
@@ -94,6 +96,8 @@ const OpportunitiesPageAdmin: React.FC = () => {
   const [filter, setFilter] = useState<StatusFilter>('unaccepted');
   const [search, setSearch] = useState('');
   const [detailsOpportunity, setDetailsOpportunity] = useState<Opportunity | null>(null);
+  // Admin → sifarişin tərəfinə mesaj (müştəri və ya usta)
+  const [chatWith, setChatWith] = useState<{ opportunityId: string; userId: string } | null>(null);
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -307,6 +311,10 @@ const OpportunitiesPageAdmin: React.FC = () => {
           {filteredOpportunities.map((op) => {
             const creator = profiles[op.created_by];
             const visible = visibleOffersFor(op.id);
+            // Sifarişi qəbul edən usta: müştərinin qəbul etdiyi təklif
+            const acceptedOffer = (offers[op.id] ?? []).find(
+              (o) => o.id === op.accepted_offer_id || o.status === 'accepted' || o.status === 'completed',
+            );
             return (
               <div
                 key={op.id}
@@ -333,7 +341,25 @@ const OpportunitiesPageAdmin: React.FC = () => {
                       <p className="text-sm text-muted mt-2 line-clamp-2">{op.description}</p>
                     )}
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setChatWith({ opportunityId: op.id, userId: op.created_by })}
+                      className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-sky-50 text-sky-700 font-bold text-sm hover:bg-sky-100 transition-colors"
+                      title="Sifarişi verən müştəriyə mesaj yaz"
+                    >
+                      <MessageCircle size={14} /> Müştəriyə yaz
+                    </button>
+                    {acceptedOffer && (
+                      <button
+                        type="button"
+                        onClick={() => setChatWith({ opportunityId: op.id, userId: acceptedOffer.provider_id })}
+                        className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 font-bold text-sm hover:bg-emerald-100 transition-colors"
+                        title={`Sifarişi qəbul edən ustaya mesaj yaz${profiles[acceptedOffer.provider_id]?.name ? ` (${profiles[acceptedOffer.provider_id]?.name})` : ''}`}
+                      >
+                        <MessageCircle size={14} /> Ustaya yaz
+                      </button>
+                    )}
                     {op.status === 'pending_review' && (
                       <button
                         type="button"
@@ -401,6 +427,15 @@ const OpportunitiesPageAdmin: React.FC = () => {
                                 month: 'short',
                               })}
                             </span>
+                            <button
+                              type="button"
+                              onClick={() => setChatWith({ opportunityId: op.id, userId: offer.provider_id })}
+                              className="p-2 rounded-lg text-muted hover:text-brand-600 hover:bg-white shrink-0"
+                              title={`${provider?.name ?? 'Ustaya'} mesaj yaz`}
+                              aria-label="Ustaya mesaj yaz"
+                            >
+                              <MessageCircle size={15} />
+                            </button>
                           </li>
                         );
                       })}
@@ -421,6 +456,13 @@ const OpportunitiesPageAdmin: React.FC = () => {
           profiles={profiles}
           onClose={() => setDetailsOpportunity(null)}
           onEditOffer={() => {}}
+        />
+      )}
+      {chatWith && (
+        <AdminOrderChat
+          opportunityId={chatWith.opportunityId}
+          userId={chatWith.userId}
+          onClose={() => setChatWith(null)}
         />
       )}
     </div>

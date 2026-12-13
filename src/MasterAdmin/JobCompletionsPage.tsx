@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle, Clock, AlertCircle, Loader2, ChevronRight, XCircle } from 'lucide-react';
+import { CheckCircle, Clock, AlertCircle, Loader2, ChevronRight, XCircle, MessageCircle } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import AdminLayout from './AdminLayout';
 import { refreshAdminAlerts } from './adminAlerts';
+import AdminOrderChat from './AdminOrderChat';
 
 interface PendingCompletion {
   id: string;
@@ -15,7 +16,7 @@ interface PendingCompletion {
   opportunity_id: string;
   provider_id: string | null;
   provider?: { name: string; avatar_url: string | null } | null;
-  opportunity?: { title: string } | null;
+  opportunity?: { title: string; created_by?: string | null } | null;
 }
 
 interface FinanceInfo {
@@ -49,6 +50,8 @@ export default function JobCompletionsPage() {
   const [error, setError] = useState('');
   const [detail, setDetail] = useState<DetailModalState | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  // Admin → sifarişin tərəfinə mesaj
+  const [chatWith, setChatWith] = useState<{ opportunityId: string; userId: string } | null>(null);
 
   useEffect(() => {
     loadPending();
@@ -88,7 +91,7 @@ export default function JobCompletionsPage() {
       if (oppIds.length > 0) {
         const { data: opps, error: oppErr } = await supabase
           .from('opportunities')
-          .select('id, title, work_ended_at')
+          .select('id, title, work_ended_at, created_by')
           .in('id', oppIds);
         if (oppErr) throw oppErr;
         for (const o of opps || []) oppMap[o.id] = o;
@@ -462,6 +465,33 @@ export default function JobCompletionsPage() {
                 <p className="text-sm text-muted">
                   {detail.item.opportunity?.title || 'Naməlum iş'}
                 </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {detail.item.opportunity?.created_by && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setChatWith({
+                          opportunityId: detail.item.opportunity_id,
+                          userId: detail.item.opportunity!.created_by!,
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-sky-50 text-sky-700 font-bold text-xs hover:bg-sky-100"
+                    >
+                      <MessageCircle size={13} /> Müştəriyə yaz
+                    </button>
+                  )}
+                  {detail.item.provider_id && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setChatWith({ opportunityId: detail.item.opportunity_id, userId: detail.item.provider_id! })
+                      }
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 font-bold text-xs hover:bg-emerald-100"
+                    >
+                      <MessageCircle size={13} /> Ustaya yaz
+                    </button>
+                  )}
+                </div>
               </div>
               <button
                 onClick={() => setDetail(null)}
@@ -770,6 +800,13 @@ export default function JobCompletionsPage() {
             </div>
           </div>
         </div>
+      )}
+      {chatWith && (
+        <AdminOrderChat
+          opportunityId={chatWith.opportunityId}
+          userId={chatWith.userId}
+          onClose={() => setChatWith(null)}
+        />
       )}
     </AdminLayout>
   );
