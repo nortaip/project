@@ -1,8 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Clock,
-  CheckCircle2,
-  XCircle,
   Filter,
   Inbox,
   Search,
@@ -14,7 +11,8 @@ import {
 } from 'lucide-react';
 import { message } from 'antd';
 import { supabase } from '../lib/supabase';
-import { OpportunityDetailsModal } from './EditOfferModal';
+import OrderDetailsModal from './OrderDetailsModal';
+import OrderStatusBadge from './OrderStatusBadge';
 import AdminOrderChat from './AdminOrderChat';
 
 interface Opportunity {
@@ -26,11 +24,18 @@ interface Opportunity {
   status?: string;
   category_id: string;
   subcategory_id: string;
-  extra_answers: string;
+  extra_answers: unknown;
   budget?: number | null;
   created_at: string;
   created_by: string;
   accepted_offer_id?: string | null;
+  photos?: string[] | null;
+  latitude?: number | string | null;
+  longitude?: number | string | null;
+  cancellation_reason?: string | null;
+  work_started_at?: string | null;
+  work_ended_at?: string | null;
+  completed_at?: string | null;
 }
 
 interface Offer {
@@ -40,6 +45,11 @@ interface Offer {
   offer_amount: number;
   status: 'pending' | 'accepted' | 'rejected' | 'completed' | 'cancelled' | string;
   created_at: string;
+  price_unit?: string | null;
+  unit_price?: number | null;
+  quantity?: number | null;
+  proposed_at?: string | null;
+  payment_method?: string | null;
 }
 
 interface Profile {
@@ -67,26 +77,6 @@ const FILTERS: Array<{ key: StatusFilter; label: string }> = [
   { key: 'rejected', label: 'Rədd edilmiş' },
   { key: 'all', label: 'Hamısı' },
 ];
-
-function statusBadge(status: string) {
-  const map: Record<string, { bg: string; fg: string; label: string; Icon: React.ComponentType<{ size?: number }> }> = {
-    pending: { bg: 'bg-amber-50', fg: 'text-amber-700 border-amber-200', label: 'Gözləyir', Icon: Clock },
-    accepted: { bg: 'bg-emerald-50', fg: 'text-emerald-700 border-emerald-200', label: 'Qəbul edilib', Icon: CheckCircle2 },
-    'i-am-here': { bg: 'bg-sky-50', fg: 'text-sky-700 border-sky-200', label: 'Yerindədir', Icon: Clock },
-    ongoing: { bg: 'bg-indigo-50', fg: 'text-indigo-700 border-indigo-200', label: 'İcrada', Icon: Clock },
-    pending_review: { bg: 'bg-orange-50', fg: 'text-orange-700 border-orange-200', label: 'Təsdiq gözləyir', Icon: ShieldCheck },
-    rejected: { bg: 'bg-rose-50', fg: 'text-rose-700 border-rose-200', label: 'Rədd edilib', Icon: XCircle },
-    completed: { bg: 'bg-violet-50', fg: 'text-violet-700 border-violet-200', label: 'Tamamlanıb', Icon: CheckCircle2 },
-    cancelled: { bg: 'bg-gray-100', fg: 'text-gray-600 border-gray-200', label: 'Ləğv edilib', Icon: XCircle },
-  };
-  const m = map[status] ?? { bg: 'bg-gray-100', fg: 'text-gray-600 border-gray-200', label: status, Icon: Clock };
-  const Icon = m.Icon;
-  return (
-    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold border ${m.bg} ${m.fg}`}>
-      <Icon size={12} /> {m.label}
-    </span>
-  );
-}
 
 const OpportunitiesPageAdmin: React.FC = () => {
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
@@ -144,7 +134,10 @@ const OpportunitiesPageAdmin: React.FC = () => {
       if (oppIds.length > 0) {
         const { data: offData, error: offErr } = await supabase
           .from('opportunities_offers')
-          .select('id, opportunity_id, provider_id, offer_amount, status, created_at')
+          .select(
+            'id, opportunity_id, provider_id, offer_amount, status, created_at,' +
+              ' price_unit, unit_price, quantity, proposed_at, payment_method',
+          )
           .in('opportunity_id', oppIds);
         if (offErr) {
           setLoadError(`Təkliflər yüklənmədi: ${offErr.message}`);
@@ -324,7 +317,7 @@ const OpportunitiesPageAdmin: React.FC = () => {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h3 className="font-extrabold text-ink text-lg">{op.title}</h3>
-                      {op.status && statusBadge(op.status)}
+                      {op.status && <OrderStatusBadge status={op.status} />}
                     </div>
                     <p className="text-sm text-ink-soft mt-1">
                       <b>Müştəri:</b>{' '}
@@ -414,7 +407,7 @@ const OpportunitiesPageAdmin: React.FC = () => {
                                 <span className="font-extrabold text-ink">
                                   {offer.offer_amount} ₼
                                 </span>
-                                {statusBadge(offer.status)}
+                                {<OrderStatusBadge status={offer.status} />}
                               </div>
                               <p className="text-xs text-muted mt-0.5 truncate">
                                 {provider?.name ?? '—'} ·{' '}
@@ -449,13 +442,13 @@ const OpportunitiesPageAdmin: React.FC = () => {
       )}
 
       {detailsOpportunity && (
-        <OpportunityDetailsModal
+        <OrderDetailsModal
           opportunity={detailsOpportunity}
           creator={profiles[detailsOpportunity.created_by]}
           offers={offers[detailsOpportunity.id] ?? []}
           profiles={profiles}
           onClose={() => setDetailsOpportunity(null)}
-          onEditOffer={() => {}}
+          onMessage={(userId) => setChatWith({ opportunityId: detailsOpportunity.id, userId })}
         />
       )}
       {chatWith && (
