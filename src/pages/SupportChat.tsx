@@ -1,105 +1,148 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Send, AlertCircle, Loader2, MessageCircle } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { PageContainer } from '../components/ui';
 
+/** Dəstək söhbətinin mövzusu (conversations.category) */
+const CATEGORY_LABEL: Record<string, string> = {
+  general: 'Ümumi',
+  order: 'Sifariş',
+  payment: 'Ödəniş',
+  kyc: 'Şəxsiyyət təsdiqi',
+  complaint: 'Şikayət',
+  provider: 'Usta',
+};
+
+interface Thread {
+  id: string;
+  category: string | null;
+  last_message_at: string | null;
+}
+
+interface Msg {
+  id: string;
+  sender_id: string;
+  body: string;
+  created_at: string;
+}
+
+/**
+ * Dəstək çatı. İstifadəçinin bir neçə dəstək söhbəti ola bilər (Ümumi,
+ * Sifariş, Ödəniş...) — məs. admin sifariş barədə yazanda "Sifariş"
+ * söhbəti yaranır. ?c=<id> ilə (bildirişdən) birbaşa həmin söhbət açılır,
+ * yoxsa ən son yazışma olan söhbət.
+ */
 export default function SupportChat() {
+  const [params] = useSearchParams();
+  const wanted = params.get('c');
+  const [threads, setThreads] = useState<Thread[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
-  const [messages, setMessages] = useState<any[]>([]);
+  const [messages, setMessages] = useState<Msg[]>([]);
   const [messageText, setMessageText] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [currentUserId, setCurrentUserId] = useState('');
-  const messagesEndRef = useEffect(() => {}, []);
 
+  // Söhbətlərin siyahısı və hansının açılacağı
   useEffect(() => {
-    initializeChat();
-  }, []);
+    let alive = true;
+    (async () => {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) throw new Error('Not authenticated');
+        if (!alive) return;
+        setCurrentUserId(user.id);
+        const { data: rows } = await supabase
+          .from('conversations')
+          .select('id, category, last_message_at')
+          .eq('customer_id', user.id)
+          .is('opportunity_id', null)
+          .not('category', 'is', null)
+          .order('last_message_at', { ascending: false, nullsFirst: false });
+        let list = (rows ?? []) as Thread[];
+        if (list.length === 0) {
+          const { data: convId, error: convErr } = await supabase.rpc('open_support_conversation');
+          if (convErr) throw convErr;
+          if (!convId) throw new Error('Failed to open support conversation');
+          list = [{ id: String(convId), category: 'general', last_message_at: null }];
+        }
+        if (!alive) return;
+        setThreads(list);
+        setConversationId((list.find((t) => t.id === wanted) ?? list[0]).id);
+      } catch (err) {
+        if (alive) {
+          setError(err instanceof Error ? err.message : 'Xəta baş verdi');
+          setLoading(false);
+        }
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [wanted]);
 
+  // Seçilmiş söhbətin mesajları + canlı yenilənmə
   useEffect(() => {
-    // Auto-scroll to bottom when new messages arrive
-    const messagesContainer = document.getElementById('messages-container');
-    if (messagesContainer) {
-      setTimeout(() => {
-        messagesContainer.scrollTop = messagesContainer.scrollHeight;
-      }, 0);
-    }
-  }, [messages]);
-
-  async function initializeChat() {
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error('Not authenticated');
-      setCurrentUserId(user.id);
-
-      // Open support conversation
-      const { data: convId, error: convErr } = await supabase.rpc(
-        'open_support_conversation'
-      );
-
-      if (convErr) throw convErr;
-      if (!convId) throw new Error('Failed to open support conversation');
-
-      setConversationId(convId.toString());
-
-      // Load messages
+    if (!conversationId || !currentUserId) return;
+    let alive = true;
+    setLoading(true);
+    (async () => {
       const { data: msgs, error: msgErr } = await supabase
         .from('chat_messages')
         .select('id, sender_id, body, created_at')
-        .eq('conversation_id', convId.toString())
+        .eq('conversation_id', conversationId)
         .order('created_at', { ascending: true });
-
-      if (msgErr) throw msgErr;
-      setMessages(msgs || []);
-
-      // Subscribe to real-time messages
-      const messageSubscription = supabase
-        .channel(`chat:${convId}`)
-        .on(
-          'postgres_changes',
-          {
-            event: 'INSERT',
-            schema: 'public',
-            table: 'chat_messages',
-            filter: `conversation_id=eq.${convId}`,
-          },
-          (payload) => {
-            const newMsg = {
-              id: payload.new.id,
-              sender_id: payload.new.sender_id,
-              body: payload.new.body,
-              created_at: payload.new.created_at,
-            };
-            setMessages((prev) => {
-              if (prev.some((m) => m.id === newMsg.id)) {
-                return prev;
-              }
-              return [...prev, newMsg];
-            });
-          }
-        )
-        .subscribe();
-
-      const convSubscription = supabase
-        .channel(`conv:${convId}`)
-        .on('postgres_changes', {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'conversations',
-          filter: `id=eq.${convId}`,
-        }, () => {})
-        .subscribe();
-
-      return () => {
-        messageSubscription.unsubscribe();
-        convSubscription.unsubscribe();
-      };
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Xəta baş verdi');
-    } finally {
+      if (!alive) return;
+      if (msgErr) setError(msgErr.message);
+      setMessages((msgs ?? []) as Msg[]);
       setLoading(false);
+      // Dəstəkdən gələn mesajlar oxunmuş olsun (admin "oxunub" görür)
+      void supabase
+        .from('chat_messages')
+        .update({ read_at: new Date().toISOString() })
+        .eq('conversation_id', conversationId)
+        .neq('sender_id', currentUserId)
+        .is('read_at', null);
+    })();
+    const channel = supabase
+      .channel(`chat:${conversationId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'chat_messages',
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        (payload) => {
+          const m = payload.new as Msg;
+          setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
+        },
+      )
+      .subscribe();
+    return () => {
+      alive = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [conversationId, currentUserId]);
+
+  useEffect(() => {
+    // Yeni mesaj gələndə aşağı sürüşdür
+    const box = document.getElementById('messages-container');
+    if (box) setTimeout(() => (box.scrollTop = box.scrollHeight), 0);
+  }, [messages]);
+
+  async function openGeneral() {
+    const { data: convId, error: convErr } = await supabase.rpc('open_support_conversation');
+    if (convErr || !convId) {
+      setError(convErr?.message ?? 'Söhbət açılmadı');
+      return;
     }
+    const id = String(convId);
+    setThreads((prev) => (prev.some((t) => t.id === id) ? prev : [...prev, { id, category: 'general', last_message_at: null }]));
+    setConversationId(id);
   }
 
   async function handleSendMessage() {
@@ -137,6 +180,32 @@ export default function SupportChat() {
             </div>
           </div>
         </div>
+
+        {(threads.length > 1 || !threads.some((t) => (t.category ?? 'general') === 'general')) && threads.length > 0 && (
+          <div className="bg-white border-b border-gray-200 px-6 py-2 flex gap-2 overflow-x-auto">
+            {threads.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setConversationId(t.id)}
+                className={`px-3 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap ${
+                  t.id === conversationId ? 'bg-brand-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                }`}
+              >
+                {CATEGORY_LABEL[t.category ?? 'general'] ?? t.category}
+              </button>
+            ))}
+            {!threads.some((t) => (t.category ?? 'general') === 'general') && (
+              <button
+                type="button"
+                onClick={() => void openGeneral()}
+                className="px-3 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap border border-dashed border-gray-300 text-gray-600 hover:bg-gray-50"
+              >
+                + Ümumi sual
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Error Alert */}
         {error && (
@@ -191,7 +260,7 @@ export default function SupportChat() {
                               : 'bg-gray-200 text-gray-900 rounded-bl-none'
                           }`}
                         >
-                          <p className="text-sm break-words">{msg.body}</p>
+                          <p className="text-sm break-words whitespace-pre-line">{msg.body}</p>
                         </div>
                         <p
                           className={`text-xs mt-1 ${

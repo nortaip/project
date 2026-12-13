@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Bell,
   Check,
@@ -43,6 +43,7 @@ const TYPE_ICON_MAP: Record<string, string> = {
   status_ongoing: '🔧',
   status_completed: '🎉',
   payment: '💳',
+  support: '💬',
   test: '🧪',
 };
 
@@ -273,6 +274,17 @@ function NotificationCard({
             <Clock size={12} />
             {dateStr}
           </span>
+          {row.type === 'support' && row.related_id && (
+            <Link
+              to={`/support?c=${encodeURIComponent(row.related_id)}`}
+              onClick={() => {
+                if (!row.is_read) onMarkRead();
+              }}
+              className="inline-flex items-center gap-1 font-bold text-brand-600 hover:text-brand-700"
+            >
+              💬 Cavab yaz
+            </Link>
+          )}
           {!row.is_read && (
             <button
               type="button"
