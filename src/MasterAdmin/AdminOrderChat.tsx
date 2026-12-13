@@ -94,6 +94,17 @@ export default function AdminOrderChat({
     return () => window.clearInterval(id);
   }, [load]);
 
+  useEffect(() => {
+    // Escape əvvəlcə bu pəncərəni bağlasın (altındakı detallar açıq qalsın)
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      onClose();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [onClose]);
+
   const send = async () => {
     const body = text.trim();
     if (!body || sending) return;
