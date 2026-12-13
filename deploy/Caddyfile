@@ -30,8 +30,11 @@
 	}
 	# WebSocket (/realtime/v1/websocket, /ws) avtomatik ötürülür
 	reverse_proxy api:8000 {
-		health_uri /health
-		health_interval 5s
+		# Aktiv sağlamlıq yoxlaması (health_uri /health, hər 5 s) söndürülüb:
+		# tək backend üçün faydası yox idi, amma hər 5 saniyədə loqa iki sətir
+		# yazırdı ("GET /health 200" + "host is up"). API-nin sağlamlığını
+		# Docker HEALTHCHECK izləyir; yenidən başlama zamanı gözləmə aşağıdakı
+		# lb_try_* ilə işləyir (bağlantı alınmayanda təkrar cəhd).
 		# API yenidən başlayanda (docker compose up -d api) sorğu dərhal 502
 		# almasın: Caddy backend hazır olana qədər 20 san. gözləyib təkrar yoxlayır
 		# (yalnız bağlantı qurulmayanda — gövdəsi göndərilmiş sorğu təkrarlanmır)

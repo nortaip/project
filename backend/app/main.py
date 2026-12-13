@@ -9,6 +9,7 @@ Təhlükəsizlik qatları (Faza 7-də genişlənəcək):
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 from contextlib import asynccontextmanager
 
@@ -181,6 +182,23 @@ app.include_router(compat_auth_router, prefix="/auth/v1")
 app.include_router(compat_storage_router, prefix="/storage/v1")
 app.include_router(compat_functions_router, prefix="/functions/v1")
 app.include_router(compat_realtime.router, prefix="/realtime/v1")
+
+
+class _QuietHealthAccess(logging.Filter):
+    """Caddy (hər 5 s) və Docker (hər 15 s) API-ni /health ilə yoxlayır —
+    uğurlu yoxlamalar konteyner loqunu doldurmasın. Uğursuz cavab (5xx və s.)
+    görünməyə davam edir."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) >= 5:
+            path, status = str(args[2]), args[4]
+            if path.split("?", 1)[0] == "/health" and status == 200:
+                return False
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_QuietHealthAccess())
 
 
 @app.get("/health")
