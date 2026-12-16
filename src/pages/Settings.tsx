@@ -11,6 +11,7 @@ import {
   Shield,
   Trash2,
 } from 'lucide-react';
+import { message } from 'antd';
 import { supabase } from '../lib/supabase';
 import { useAuthStore } from '../store/auth';
 import { Card, PageContainer, Button } from '../components/ui';
@@ -36,6 +37,7 @@ export default function Settings() {
     language: i18n.language || 'az',
   });
   const [uid, setUid] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Auth race-i həll etmək üçün session-u Supabase-dən birbaşa oxu
   useEffect(() => {
@@ -127,8 +129,11 @@ export default function Settings() {
     }
   }
 
+  // Hesabı həmişəlik silir — mobil tətbiqdəki kimi server funksiyası
+  // (functions/v1/delete-account). Aktiv sifariş / gözləyən çıxarış varsa 409.
   async function handleDeleteAccount() {
     if (
+      deleting ||
       !confirm(
         t('settings.deleteConfirm', {
           defaultValue:
@@ -137,7 +142,47 @@ export default function Settings() {
       )
     )
       return;
-    setError(t('settings.deleteHint', { defaultValue: 'Hesab silmə üçün admin ilə əlaqə saxlayın.' }));
+    setDeleting(true);
+    setError(null);
+    try {
+      const { error: fnErr } = await supabase.functions.invoke('delete-account', { body: {} });
+      if (fnErr) {
+        let code = '';
+        try {
+          const ctx = (fnErr as { context?: Response }).context;
+          if (ctx && typeof ctx.json === 'function') code = ((await ctx.json()) as { error?: string })?.error ?? '';
+        } catch {
+          /* cavab JSON deyil */
+        }
+        const text =
+          code === 'HAS_ACTIVE_OFFERS'
+            ? t('settings.deleteHasActive', {
+                defaultValue: 'Aktiv sifarişiniz və ya təklifiniz var — əvvəlcə onları tamamlayın və ya ləğv edin.',
+              })
+            : code === 'HAS_PENDING_WITHDRAWALS'
+              ? t('settings.deleteHasWithdrawals', {
+                  defaultValue: 'Gözləyən pul çıxarışınız var — tamamlanana qədər hesabı silmək olmur.',
+                })
+              : t('settings.deleteFailed', {
+                  defaultValue: 'Hesab silinmədi. Yenidən cəhd edin və ya support@ellit.az ünvanına yazın.',
+                });
+        setError(text);
+        message.error(text);
+        return;
+      }
+      try {
+        await supabase.auth.signOut();
+      } catch {
+        /* sessiya serverdə artıq bağlanıb */
+      }
+      logout();
+      localStorage.removeItem('user');
+      localStorage.removeItem('isLoggedIn');
+      message.success(t('settings.deleted', { defaultValue: 'Hesabınız silindi' }));
+      navigate('/', { replace: true });
+    } finally {
+      setDeleting(false);
+    }
   }
 
   if (loading) {
@@ -255,10 +300,13 @@ export default function Settings() {
           <button
             type="button"
             onClick={handleDeleteAccount}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-bold hover:bg-rose-100"
+            disabled={deleting}
+            className="w-full disabled:opacity-60 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-bold hover:bg-rose-100"
           >
             <Trash2 size={14} />
-            {t('settings.deleteAccount', { defaultValue: 'Hesabı sil' })}
+            {deleting
+              ? t('settings.deleting', { defaultValue: 'Silinir...' })
+              : t('settings.deleteAccount', { defaultValue: 'Hesabı sil' })}
           </button>
         </div>
       </Card>
