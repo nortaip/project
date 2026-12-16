@@ -49,6 +49,7 @@ const MyBookings = lazy(() => named(import('./pages/MyBookings'), 'MyBookings'))
 const Notifications = lazy(() => import('./pages/Notifications'));
 const PaymentHistory = lazy(() => named(import('./pages/PaymentHistory'), 'PaymentHistory'));
 const Privacy = lazy(() => named(import('./pages/Privacy'), 'Privacy'));
+const DataDeletion = lazy(() => named(import('./pages/Privacy'), 'DataDeletion'));
 const ProviderProfile = lazy(() => named(import('./pages/ProviderProfile'), 'ProviderProfile'));
 const Providers = lazy(() => named(import('./pages/Providers'), 'Providers'));
 const RegistrationPending = lazy(() => named(import('./pages/RegistrationPending'), 'RegistrationPending'));
@@ -278,6 +279,7 @@ export function App() {
           <Route path="/error" element={<Error />} />
           <Route path="/payment/result" element={<Result />} />
           <Route path="/privacy" element={<Privacy />} />
+          <Route path="/data-deletion" element={<DataDeletion />} />
           <Route path="/brigades" element={<Brigades />} />
           <Route path="/brigades/:id" element={<BrigadeDetail />} />
           <Route path="/brigades/:id/dispatch" element={<BrigadeDispatchFullscreen />} />

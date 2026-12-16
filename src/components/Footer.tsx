@@ -137,7 +137,9 @@ export const Footer = ({ className: _className = '' }: FooterProps) => {
                   +994 70 939 01 06
                 </a>
               </li>
-              <li><FooterLink to="/privacy">{t('footer.privacy')}</FooterLink></li>
+              {/* Statik səhifələr (public/*.html) — tam səhifə keçidi */}
+              <li><a href="/privacy" className="text-sm text-white/70 hover:text-white transition-colors inline-block">{t('footer.privacy')}</a></li>
+              <li><a href="/data-deletion" className="text-sm text-white/70 hover:text-white transition-colors inline-block">{t('footer.dataDeletion')}</a></li>
               <li><FooterLink to="/about">{t('footer.faq')}</FooterLink></li>
             </ul>
           </div>

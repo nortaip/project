@@ -52,6 +52,12 @@
   </url>
 
   <url>
+    <loc>https://ellit.az/data-deletion</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+
+  <url>
     <loc>https://ellit.az/login</loc>
     <changefreq>yearly</changefreq>
     <priority>0.4</priority>
