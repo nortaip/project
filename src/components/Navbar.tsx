@@ -10,13 +10,13 @@ import {
   User as UserIcon,
   Wallet,
   X,
-  Zap,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useAuthStore } from '../store/auth';
+import { BrandIcon, BrandWordmark } from './BrandLogo';
 
 interface NavbarProps {
   className?: string;
@@ -209,12 +209,8 @@ export const Navbar = ({ className = '' }: NavbarProps) => {
         <div className="flex items-center justify-between h-16">
           {/* ── Logo ─────────────────────────────────── */}
           <Link to="/" className="flex items-center gap-2 shrink-0">
-            <div className="w-9 h-9 rounded-xl bg-brand-gradient flex items-center justify-center shadow-brand-soft">
-              <Zap size={18} fill="white" className="text-white" />
-            </div>
-            <span className="text-xl font-extrabold text-ink tracking-tight hidden sm:inline">
-              Ellit<span className="text-brand-600">.az</span>
-            </span>
+            <BrandIcon size={38} className="drop-shadow-[0_4px_10px_rgba(37,99,235,0.25)]" />
+            <BrandWordmark className="text-lg sm:text-xl" />
           </Link>
 
           {/* ── Desktop nav ──────────────────────────── */}
@@ -436,12 +432,8 @@ export const Navbar = ({ className = '' }: NavbarProps) => {
                 onClick={() => setMobileOpen(false)}
                 className="flex items-center gap-2"
               >
-                <div className="w-9 h-9 rounded-xl bg-brand-gradient flex items-center justify-center">
-                  <Zap size={18} fill="white" className="text-white" />
-                </div>
-                <span className="text-lg font-extrabold text-ink">
-                  Ellit<span className="text-brand-600">.az</span>
-                </span>
+                <BrandIcon size={36} />
+                <BrandWordmark className="text-lg" />
               </Link>
               <button
                 type="button"

@@ -9,8 +9,8 @@ import {
   MapPin,
   Phone,
   Send,
-  Zap,
 } from 'lucide-react';
+import { BrandIcon, BrandWordmark } from './BrandLogo';
 
 interface FooterProps {
   className?: string;
@@ -68,12 +68,8 @@ export const Footer = ({ className: _className = '' }: FooterProps) => {
           {/* Brand */}
           <div className="lg:col-span-4">
             <Link to="/" className="inline-flex items-center gap-2 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-brand-gradient flex items-center justify-center shadow-brand-soft">
-                <Zap size={20} fill="white" className="text-white" />
-              </div>
-              <span className="text-xl font-extrabold tracking-tight text-white">
-                Ellit<span className="text-accent-300">.az</span>
-              </span>
+              <BrandIcon size={40} />
+              <BrandWordmark dark className="text-xl" />
             </Link>
             <p className="text-sm text-white/70 leading-relaxed mb-5 max-w-sm">
               {t('footer.tagline')}

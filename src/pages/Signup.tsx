@@ -14,7 +14,6 @@ import {
   ShieldCheck,
   User,
   Wrench,
-  Zap,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { Button, Field, Input } from '../components/ui';
@@ -25,6 +24,7 @@ import ProviderDetailsForm, {
   validateProviderDetails,
   type ProviderDetails,
 } from '../components/ProviderDetailsForm';
+import { BrandIcon } from '../components/BrandLogo';
 
 type Role = 'customer' | 'provider';
 
@@ -175,9 +175,7 @@ export function Signup() {
       <div className="relative z-10 w-full max-w-xl py-8">
         {/* Brand mark */}
         <div className="flex flex-col items-center mb-7">
-          <div className="w-16 h-16 rounded-[20px] flex items-center justify-center text-white shadow-brand-soft bg-gradient-to-br from-brand-600 to-accent-500">
-            <Zap size={34} strokeWidth={2.5} fill="white" />
-          </div>
+          <BrandIcon size={68} className="drop-shadow-[0_8px_20px_rgba(37,99,235,0.3)]" />
           <h1 className="mt-4 text-[26px] font-extrabold tracking-tight text-ink">
             {t('auth.signupTitle')}
           </h1>
