@@ -987,23 +987,20 @@
     "orWeb": "Və ya saytda davam et:",
     "orWebLink": "Xidmət al",
     "mock": {
-      "hello": "Salam! 👋",
-      "question": "Bu gün nə lazımdır?",
-      "search": "Xidmət axtar...",
-      "c1": "Santexnik",
-      "c2": "Elektrik",
-      "c3": "Təmizlik",
-      "c4": "Mebel",
-      "c5": "Daşınma",
-      "c6": "Təmir",
-      "map": "Yaxınlıqdakı ustalar",
       "offers": "3 təklif gəldi",
-      "offersSub": "35 ₼-dan · 20 dəq-yə",
-      "rating": "Usta Rauf · 4.9",
-      "newOrder": "Yeni sifariş",
-      "job1": "Elektrik xətti çəkilişi",
-      "job2": "Kran dəyişmə",
-      "job3": "Kondisioner təmiri"
+      "offersSub": "35 ₼-dan · 20 dəq-yə"
+    },
+    "screensTitle": "Tətbiqdən görüntülər",
+    "screensSubtitle": "Ellit tətbiqinin real ekranları — sifarişdən ustanın gəlişinə qədər.",
+    "screens": {
+      "home": "Ana ekran",
+      "orders": "Sifarişlərini izlə",
+      "ordersBody": "Hər sifarişin hansı mərhələdə olduğunu bir baxışda gör.",
+      "offers": "Təklifləri müqayisə et",
+      "offersBody": "Qiymət, reytinq, məsafə və gəliş vaxtı yan-yana.",
+      "map": "Yaxınlıqdakı ustalar",
+      "mapBody": "Onlayn ustaları xəritədə gör, profilinə bax.",
+      "provider": "Usta paneli"
     }
   }
 }

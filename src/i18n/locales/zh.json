@@ -987,23 +987,20 @@
     "orWeb": "或在网站上继续：",
     "orWebLink": "预约服务",
     "mock": {
-      "hello": "您好！👋",
-      "question": "今天需要什么服务？",
-      "search": "搜索服务...",
-      "c1": "水管工",
-      "c2": "电工",
-      "c3": "保洁",
-      "c4": "家具",
-      "c5": "搬家",
-      "c6": "维修",
-      "map": "附近的师傅",
       "offers": "收到 3 个报价",
-      "offersSub": "35 ₼ 起 · 20 分钟内",
-      "rating": "师傅 Rauf · 4.9",
-      "newOrder": "新订单",
-      "job1": "布线安装",
-      "job2": "更换水龙头",
-      "job3": "空调维修"
+      "offersSub": "35 ₼ 起 · 20 分钟内"
+    },
+    "screensTitle": "应用截图",
+    "screensSubtitle": "Ellit 应用的真实界面 —— 从下单到师傅上门。",
+    "screens": {
+      "home": "主屏幕",
+      "orders": "跟踪订单",
+      "ordersBody": "一眼看清每个订单所处的阶段。",
+      "offers": "比较报价",
+      "offersBody": "价格、评分、距离和上门时间一目了然。",
+      "map": "附近的师傅",
+      "mapBody": "在地图上查看在线师傅并打开其资料。",
+      "provider": "师傅面板"
     }
   }
 }

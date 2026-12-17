@@ -6,24 +6,21 @@ import {
   CheckCircle2,
   ChevronDown,
   CreditCard,
-  MapPin,
   MessageCircle,
   Navigation,
-  Paintbrush,
-  Search,
   ShoppingBag,
-  Snowflake,
-  Sofa,
   Sparkles,
-  Star,
   Timer,
-  Truck,
-  Wrench,
-  Zap,
   type LucideIcon,
 } from 'lucide-react';
 import { SEO } from '../components/SEO';
 import qrUrl from '../assets/download-qr.svg';
+// Tətbiqin real ekranları (demo verilənlərlə, 390×844 @2x WebP)
+import shotHome from '../assets/app-screens/home.webp';
+import shotOffers from '../assets/app-screens/offers.webp';
+import shotMap from '../assets/app-screens/map.webp';
+import shotOrders from '../assets/app-screens/orders.webp';
+import shotProvider from '../assets/app-screens/provider.webp';
 
 /* Tətbiqi yükləmə səhifəsi — https://ellit.az/download (/yukle da bura gəlir).
    Telefonda cihaz tanınır və uyğun mağaza düyməsi önə çıxır; kompüterdə QR kod
@@ -136,70 +133,58 @@ function QrCard({ dark }: { dark?: boolean }) {
   );
 }
 
-/** Tətbiqin ana ekranının sadələşdirilmiş təsviri */
-function PhoneMockup() {
-  const { t } = useTranslation();
-  const cats: [LucideIcon, string, string][] = [
-    [Wrench, t('download.mock.c1'), 'bg-sky-100 text-sky-700'],
-    [Zap, t('download.mock.c2'), 'bg-amber-100 text-amber-700'],
-    [Sparkles, t('download.mock.c3'), 'bg-emerald-100 text-emerald-700'],
-    [Sofa, t('download.mock.c4'), 'bg-cyan-100 text-cyan-700'],
-    [Truck, t('download.mock.c5'), 'bg-violet-100 text-violet-700'],
-    [Paintbrush, t('download.mock.c6'), 'bg-rose-100 text-rose-700'],
-  ];
+/** Telefon çərçivəsində tətbiqin real ekran şəkli */
+function PhoneFrame({
+  src,
+  alt,
+  eager,
+  className = '',
+}: {
+  src: string;
+  alt: string;
+  eager?: boolean;
+  className?: string;
+}) {
   return (
-    <div className="relative mx-auto w-[260px] sm:w-[280px]" aria-hidden>
-      <div className="relative rounded-[46px] border-[10px] border-[#0a0f1e] bg-[#f6f8fc] shadow-2xl overflow-hidden h-[540px] sm:h-[570px]">
-        <div className="absolute left-1/2 top-2 -translate-x-1/2 h-6 w-24 rounded-full bg-[#0a0f1e]" />
-        <div className="px-4 pt-12">
-          <p className="text-[13px] text-slate-500 font-semibold">{t('download.mock.hello')}</p>
-          <p className="text-[19px] leading-tight font-extrabold text-[#0a0f1e]">{t('download.mock.question')}</p>
-          <div className="mt-3 flex items-center gap-2 rounded-2xl bg-white border border-slate-200 px-3 py-2.5 text-[12px] text-slate-400">
-            <Search size={14} /> {t('download.mock.search')}
-          </div>
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            {cats.map(([Icon, label, cls]) => (
-              <div key={label} className="rounded-2xl bg-white border border-slate-100 p-2 text-center">
-                <span className={`mx-auto mb-1 flex h-9 w-9 items-center justify-center rounded-xl ${cls}`}>
-                  <Icon size={17} />
-                </span>
-                <span className="block overflow-hidden text-ellipsis whitespace-nowrap text-[9.5px] font-bold tracking-tight text-slate-700">{label}</span>
-              </div>
-            ))}
-          </div>
-          <div className="mt-3 rounded-2xl bg-white border border-slate-100 p-2.5">
-            <p className="text-[11px] font-extrabold text-[#0a0f1e] mb-1.5">{t('download.mock.map')}</p>
-            <div className="relative h-24 rounded-xl overflow-hidden bg-gradient-to-br from-emerald-50 via-sky-50 to-blue-100">
-              <div className="absolute inset-0 opacity-60 [background-image:linear-gradient(#cbd5e1_1px,transparent_1px),linear-gradient(90deg,#cbd5e1_1px,transparent_1px)] [background-size:22px_22px]" />
-              {[
-                ['left-[18%] top-[30%]', 'bg-brand-600'],
-                ['left-[52%] top-[55%]', 'bg-emerald-500'],
-                ['left-[72%] top-[22%]', 'bg-brand-600'],
-                ['left-[35%] top-[65%]', 'bg-amber-500'],
-              ].map(([pos, color]) => (
-                <span key={pos} className={`absolute ${pos} flex h-6 w-6 items-center justify-center rounded-full ${color} text-white shadow-md ring-2 ring-white`}>
-                  <MapPin size={12} />
-                </span>
-              ))}
-            </div>
-          </div>
-        </div>
+    <div className={`relative rounded-[44px] border-[9px] border-[#0a0f1e] bg-[#0a0f1e] shadow-2xl overflow-hidden ${className}`}>
+      {/* Status sətri (ekran şəkli OS sətri olmadan çəkilib) */}
+      <div className="relative flex h-7 items-center justify-between bg-white px-5 text-[11px] font-bold text-[#0a0f1e]">
+        <span>9:41</span>
+        <span className="absolute left-1/2 top-1.5 h-[18px] w-20 -translate-x-1/2 rounded-full bg-[#0a0f1e]" />
+        <span className="flex items-center gap-1" aria-hidden>
+          <svg width="16" height="10" viewBox="0 0 16 10" fill="currentColor"><rect x="0" y="6" width="3" height="4" rx="1" /><rect x="4.3" y="4" width="3" height="6" rx="1" /><rect x="8.6" y="2" width="3" height="8" rx="1" /><rect x="12.9" y="0" width="3" height="10" rx="1" /></svg>
+          <svg width="22" height="11" viewBox="0 0 22 11" fill="none"><rect x="0.5" y="0.5" width="18" height="10" rx="2.5" stroke="currentColor" opacity=".5" /><rect x="2" y="2" width="14" height="7" rx="1.5" fill="currentColor" /><rect x="19.5" y="3.5" width="1.5" height="4" rx=".75" fill="currentColor" opacity=".5" /></svg>
+        </span>
       </div>
-      {/* Üzən kartlar */}
-      <div className="absolute -left-8 sm:-left-16 bottom-24 w-48 rounded-2xl bg-white p-3 shadow-xl border border-slate-100">
+      <img
+        src={src}
+        alt={alt}
+        width={780}
+        height={1688}
+        loading={eager ? 'eager' : 'lazy'}
+        decoding="async"
+        className="block w-full h-auto bg-white"
+      />
+    </div>
+  );
+}
+
+/** Hero: ana ekran + "3 təklif gəldi" bildirişi */
+function HeroPhone() {
+  const { t } = useTranslation();
+  return (
+    <div className="relative mx-auto w-[260px] sm:w-[290px]">
+      <PhoneFrame src={shotHome} alt={t('download.screens.home')} eager />
+      <div className="absolute -left-10 sm:-left-20 bottom-20 w-52 rounded-2xl bg-white p-3 shadow-xl border border-slate-100" aria-hidden>
         <div className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-            <Bell size={15} />
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+            <Bell size={16} />
           </span>
           <div className="min-w-0">
             <p className="text-[12px] font-extrabold text-[#0a0f1e]">{t('download.mock.offers')}</p>
             <p className="text-[11px] text-slate-500">{t('download.mock.offersSub')}</p>
           </div>
         </div>
-      </div>
-      <div className="absolute -right-4 sm:-right-10 -top-4 rounded-2xl bg-white px-3 py-2 shadow-xl border border-slate-100 flex items-center gap-1.5">
-        <Star size={14} className="fill-amber-400 text-amber-400" />
-        <span className="text-[12px] font-extrabold text-[#0a0f1e]">{t('download.mock.rating')}</span>
       </div>
     </div>
   );
@@ -264,7 +249,7 @@ export default function Download() {
             )}
           </div>
           <div className="py-4">
-            <PhoneMockup />
+            <HeroPhone />
           </div>
         </div>
       </section>
@@ -285,6 +270,33 @@ export default function Download() {
               <p className="mt-1.5 text-sm leading-relaxed text-muted">{body}</p>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* ── Tətbiqdən görüntülər (real ekranlar) ── */}
+      <section className="bg-gradient-to-b from-surface-bg to-white pb-16 sm:pb-20">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="text-center max-w-2xl mx-auto">
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-ink tracking-tight">{t('download.screensTitle')}</h2>
+            <p className="mt-3 text-muted">{t('download.screensSubtitle')}</p>
+          </div>
+          <div className="mt-10 -mx-4 px-4 flex gap-6 overflow-x-auto snap-x snap-mandatory pb-4 md:mx-0 md:px-0 md:grid md:grid-cols-3 md:gap-8 md:overflow-visible">
+            {(
+              [
+                [shotOrders, 'orders'],
+                [shotOffers, 'offers'],
+                [shotMap, 'map'],
+              ] as const
+            ).map(([src, key]) => (
+              <figure key={key} className="snap-center shrink-0 w-[240px] md:w-auto">
+                <PhoneFrame src={src} alt={t(`download.screens.${key}`)} className="mx-auto md:max-w-[270px]" />
+                <figcaption className="mt-5 text-center">
+                  <p className="font-extrabold text-ink">{t(`download.screens.${key}`)}</p>
+                  <p className="mt-1 text-sm text-muted">{t(`download.screens.${key}Body`)}</p>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -324,31 +336,8 @@ export default function Download() {
               ))}
             </ul>
           </div>
-          <div className="mx-auto w-full max-w-sm space-y-3" aria-hidden>
-            {[
-              [Zap, t('download.mock.job1'), '1.2 km', 'bg-amber-100 text-amber-700'],
-              [Wrench, t('download.mock.job2'), '2.8 km', 'bg-sky-100 text-sky-700'],
-              [Snowflake, t('download.mock.job3'), '4.5 km', 'bg-cyan-100 text-cyan-700'],
-            ].map(([Icon, title, dist, cls], i) => {
-              const I = Icon as LucideIcon;
-              return (
-                <div
-                  key={String(title)}
-                  className={`flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm border border-slate-100 ${i === 0 ? 'ring-2 ring-emerald-400' : ''}`}
-                >
-                  <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${cls}`}>
-                    <I size={20} />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-bold text-emerald-700">{t('download.mock.newOrder')}</p>
-                    <p className="truncate font-extrabold text-ink">{String(title)}</p>
-                  </div>
-                  <span className="inline-flex items-center gap-1 text-xs font-bold text-muted">
-                    <MapPin size={12} /> {String(dist)}
-                  </span>
-                </div>
-              );
-            })}
+          <div className="mx-auto w-[250px] sm:w-[270px]">
+            <PhoneFrame src={shotProvider} alt={t('download.screens.provider')} />
           </div>
         </div>
       </section>
