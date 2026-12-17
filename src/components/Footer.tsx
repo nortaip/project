@@ -9,8 +9,10 @@ import {
   MapPin,
   Phone,
   Send,
+  Wrench,
 } from 'lucide-react';
 import { BrandIcon, BrandWordmark } from './BrandLogo';
+import { SEO_SERVICES, serviceUrl } from '../seo/landings';
 
 interface FooterProps {
   className?: string;
@@ -190,6 +192,37 @@ export const Footer = ({ className: _className = '' }: FooterProps) => {
                 />
               </div>
             </div>
+          </div>
+        </div>
+
+        {/* Populyar xidmətlər — hər səhifədən SEO səhifələrinə daxili keçid */}
+        <div className="border-t border-white/10 pt-8 mb-6">
+          <h4 className="text-sm font-bold uppercase tracking-wide text-white/60 inline-flex items-center gap-2 mb-4">
+            <Wrench size={14} />
+            {t('footer.popularServices')}
+          </h4>
+          <div className="flex flex-wrap gap-1.5">
+            <Link
+              to="/24-saat-usta"
+              className="px-3 py-1 rounded-md bg-brand-600/90 hover:bg-brand-600 text-xs font-bold text-white border border-brand-500 transition-all"
+            >
+              {t('footer.urgent24')}
+            </Link>
+            <Link
+              to="/usta-xidmeti"
+              className="px-3 py-1 rounded-md bg-white/5 hover:bg-brand-600 text-xs text-white/70 hover:text-white border border-white/10 hover:border-brand-600 transition-all"
+            >
+              {t('footer.allMasters')}
+            </Link>
+            {SEO_SERVICES.map((s) => (
+              <Link
+                key={s.slug}
+                to={serviceUrl(s)}
+                className="px-3 py-1 rounded-md bg-white/5 hover:bg-brand-600 text-xs text-white/70 hover:text-white border border-white/10 hover:border-brand-600 transition-all"
+              >
+                {s.name}
+              </Link>
+            ))}
           </div>
         </div>
 

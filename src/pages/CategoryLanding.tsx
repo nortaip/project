@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import {
   ArrowRight,
   CheckCircle2,
@@ -17,6 +17,8 @@ import {
   faqPageJsonLd,
 } from '../components/SEO';
 import { slugify } from '../lib/slug';
+import { findSeoService, serviceUrl } from '../seo/landings';
+import { ServiceLanding } from './ServiceLanding';
 
 interface Category {
   id: string;
@@ -47,7 +49,23 @@ function labelFromSlug(slug: string | undefined): string {
   return s ? s[0].toUpperCase() + s.slice(1) : 'Xidmət';
 }
 
+/**
+ * /xidmet/:slug — SEO mətni olan xidmətlər (santexnik, elektrik, çilingir…,
+ * src/seo/landings.json) xüsusi səhifə ilə açılır (build zamanı hazır HTML də
+ * yaradılır); alternativ slug-lar əsas ünvana yönləndirilir. Qalan
+ * kateqoriyalar — əvvəlki ümumi səhifə.
+ */
 export default function CategoryLanding() {
+  const { slug } = useParams<{ slug: string }>();
+  const seo = findSeoService(slug);
+  if (seo) {
+    if (seo.slug !== slug) return <Navigate to={serviceUrl(seo)} replace />;
+    return <ServiceLanding s={seo} />;
+  }
+  return <GenericCategoryLanding />;
+}
+
+function GenericCategoryLanding() {
   const { slug } = useParams<{ slug: string }>();
   const [category, setCategory] = useState<Category | null>(null);
   const [services, setServices] = useState<ServiceRow[]>([]);

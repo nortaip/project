@@ -1,0 +1,453 @@
+{
+  "_comment": "SEO səhifələrinin mətni. Həm React səhifələri (src/seo/LandingView.tsx), həm də build zamanı hazır HTML (scripts/prerender-seo.mjs) bu fayldan oxuyur — ikisi həmişə eyni olur. Yalnız DOĞRU iddialar: qiymət, sürət və ya say uydurulmur. title ≤ 52 simvol (sonuna ' — Ellit.az' əlavə olunur), description ~150-160.",
+  "services": [
+    {
+      "slug": "santexnik",
+      "aliases": ["santexnika", "santexnik-ustasi"],
+      "name": "Santexnik",
+      "urgent": true,
+      "category": "Təmir və Tikinti",
+      "sub": "Santexnik",
+      "legacy": ["Santexnik"],
+      "title": "Santexnik çağır — 24/7 santexnik xidməti Bakıda",
+      "description": "Santexnik lazımdır? Kran, unitaz, su sızması, boru və kanalizasiya üçün yoxlanılmış santexnik tapın. Sorğu 24/7 qəbul olunur, təkliflər dəqiqələr içində.",
+      "h1": "Santexnik xidməti — evə santexnik çağır",
+      "lead": "Kran axır, unitaz işləmir, boru sızır? Sorğunu gecə-gündüz yarada bilərsən: yaxınlıqdakı santexniklər qiymət və gələ biləcəkləri vaxtla təklif göndərir, sən ən uyğununu seçirsən.",
+      "jobs": [
+        "Kran, smesitel və duş sisteminin quraşdırılması və təmiri",
+        "Unitaz, çanaq, vanna və duş kabinasının quraşdırılması",
+        "Su sızmasının yerinin tapılması və boru təmiri",
+        "Kanalizasiya və lavabo tıxanmasının açılması",
+        "Su filtri, su sayğacı və su qızdırıcısının qoşulması",
+        "Paltaryuyan və qabyuyan maşının su xəttinə qoşulması",
+        "Plastik və metal boruların çəkilməsi və dəyişdirilməsi"
+      ],
+      "text": [
+        "Santexnika problemi adətən gözlənilmədən çıxır: gecə yarısı sızan boru və ya bayram günü tıxanan kanalizasiya. Ellit.az-da sorğu yaratmaq üçün iş saatı gözləmək lazım deyil — problemi qısaca yazın, istəsəniz şəkil əlavə edin, ünvanı xəritədə göstərin. Sorğunu ərazinizdə işləyən santexniklər görür.",
+        "Hər santexnik təklifində qiyməti və gələ biləcəyi vaxtı yazır. Təklifləri qiymət, reytinq və digər müştərilərin rəylərinə görə müqayisə edib seçirsiniz. Kartla ödəyəndə məbləğ iş tamamlanana qədər Ellit.az-da qorunur, iş bitəndən sonra ustaya keçir."
+      ],
+      "tip": "Su sızırsa, usta gələnə qədər mənzilin əsas su kranını bağlayın və suyun elektrik rozetkalarına çatmadığına əmin olun.",
+      "faq": [
+        { "q": "Santexnik nə qədər tez gəlir?", "a": "Sorğunu göndərəndən sonra ərazinizdəki aktiv santexniklər təklif göndərir və təklifdə gələ biləcəkləri vaxtı yazırlar. Təcili iş olduqda bunu sorğuda qeyd edin — gəliş vaxtı ustanın məşğulluğundan və ünvandan asılıdır." },
+        { "q": "Gecə santexnik çağırmaq olar?", "a": "Bəli. Ellit.az-da sorğu 24 saat qəbul olunur. Gecə saatlarında onlayn olan santexniklər sorğunuzu görüb təklif göndərə bilər." },
+        { "q": "Santexnik xidmətinin qiyməti nə qədərdir?", "a": "Qiymət işin növündən və həcmindən asılıdır. Sorğu yaratmaq pulsuzdur: bir neçə santexnikdən təklif alıb qiymətləri müqayisə edirsiniz, uyğun gəlməsə heç birini seçməyə bilərsiniz." },
+        { "q": "Ödənişi necə edirəm?", "a": "Kartla və ya nağd. Kartla ödəyəndə məbləğ iş tamamlanana qədər Ellit.az-da qorunur və iş təsdiqlənəndən sonra ustaya köçürülür." }
+      ]
+    },
+    {
+      "slug": "elektrik",
+      "aliases": ["elektrik-ustasi", "elektrikci"],
+      "name": "Elektrik ustası",
+      "urgent": true,
+      "category": "Təmir və Tikinti",
+      "sub": "Elektrik",
+      "legacy": ["Elektrik"],
+      "title": "Elektrik ustası çağır — 24/7 elektrik xidməti",
+      "description": "Elektrik ustası lazımdır? İşığın kəsilməsi, qısaqapanma, rozetka, avtomat və xətt çəkilməsi üçün yoxlanılmış elektrik tapın. Sorğu 24/7 qəbul olunur.",
+      "h1": "Elektrik ustası — evə elektrik çağır",
+      "lead": "Evdə işıq gedib, avtomat düşür, rozetka yanıb? Sorğunu istənilən saatda yarat — elektrik ustaları qiymət və gəliş vaxtı ilə təklif göndərsin.",
+      "jobs": [
+        "İşığın kəsilməsi və qısaqapanmanın səbəbinin tapılması",
+        "Rozetka, açar və elektrik xəttinin quraşdırılması",
+        "Avtomat və elektrik şitinin quraşdırılması və dəyişdirilməsi",
+        "Lüstr, spot və LED işıqlandırmanın qoşulması",
+        "Köhnə elektrik naqillərinin dəyişdirilməsi",
+        "Soba, kondisioner və digər texnika üçün ayrıca xətt çəkilməsi"
+      ],
+      "text": [
+        "Elektrik nasazlığını özünüz düzəltməyə çalışmaq təhlükəlidir. Ellit.az-da problemi qısaca yazın — məsələn, \"mətbəxdə avtomat düşür\" və ya \"yeni lüstr qoşulmalıdır\" — sorğunu ərazinizdəki elektrik ustaları görsün.",
+        "Gələn təklifləri qiymət, reytinq və rəylərə görə müqayisə edin. İşin gedişini tətbiqdə izləyirsiniz, kartla ödəniş iş tamamlanana qədər qorunur."
+      ],
+      "tip": "Qığılcım, yanıq qoxusu və ya tüstü görsəniz dərhal şitdə əsas avtomatı söndürün və nasaz cihaza toxunmayın.",
+      "faq": [
+        { "q": "Gecə elektrik ustası tapmaq olar?", "a": "Bəli, sorğu 24 saat qəbul olunur. Gecə onlayn olan elektrik ustaları sorğunu görüb təklif göndərə bilər; gəliş vaxtı ustanın məşğulluğundan asılıdır." },
+        { "q": "Elektrik işlərinin qiyməti necə müəyyən olunur?", "a": "Hər usta işin həcminə baxıb öz qiymətini təklif edir. Bir neçə təklifi müqayisə edib seçirsiniz — sorğu yaratmaq pulsuzdur." },
+        { "q": "Ustalar etibarlıdırmı?", "a": "Ustalar Ellit.az-da yoxlanılır və hər işdən sonra müştərilər tərəfindən qiymətləndirilir. Seçməzdən əvvəl ustanın reytinqini və rəylərini görürsünüz." }
+      ]
+    },
+    {
+      "slug": "cilingir",
+      "aliases": ["cilingir-ustasi", "acar-ustasi", "qapi-acan-usta"],
+      "name": "Çilingir",
+      "urgent": true,
+      "category": "Təmir və Tikinti",
+      "sub": "Çilingir",
+      "legacy": ["Çilingir", "Açar ustası"],
+      "title": "Çilingir çağır — 24 saat qapı açılması",
+      "description": "Qapı bağlı qaldı, açar itdi? Ellit.az-da çilingir və açar ustası tapın: qapının açılması, qıfıl və silindr dəyişimi, açar düzəldilməsi. Sorğu 24/7.",
+      "h1": "Çilingir — qapı açılması və qıfıl dəyişimi",
+      "lead": "Açarı içəridə qoymusan və ya qıfıl sınıb? Sorğunu istənilən saatda göndər — çilingirlər və açar ustaları qiymət və gəliş vaxtı ilə təklif versin.",
+      "jobs": [
+        "Bağlı qalmış qapının mümkün qədər zədəsiz açılması",
+        "Qıfıl və silindrin (serdeçnik) dəyişdirilməsi",
+        "Açar düzəldilməsi və dublikatı",
+        "Dəmir və taxta qapı qıfıllarının təmiri",
+        "Avtomobil açarının düzəldilməsi və təmiri"
+      ],
+      "text": [
+        "Qapı arxasında qalmaq çox vaxt ən pis anda olur — gecə və ya tələsdiyiniz vaxt. Ellit.az-da sorğu 24 saat qəbul olunur: qapının və qıfılın növünü yazın, mümkünsə şəkil əlavə edin.",
+        "Təhlükəsizlik üçün çilingir qapını açmazdan əvvəl mənzilin sizə aid olduğunu göstərən sənəd istəyə bilər. Bu normal və düzgün qaydadır."
+      ],
+      "tip": "Qapını özünüz qırmağa çalışmayın — qıfıl və qapı daha çox zədələnir, təmir baha başa gəlir.",
+      "faq": [
+        { "q": "Gecə çilingir çağırmaq olar?", "a": "Bəli. Sorğu 24 saat qəbul olunur, onlayn olan çilingirlər sorğunu görüb təklif göndərə bilər. Gəliş vaxtı ustanın məşğulluğundan və ünvandan asılıdır." },
+        { "q": "Qapı zədələnmədən açılacaq?", "a": "Bu, qıfılın növündən asılıdır. Çilingir sorğunu görəndə və ya yerində qapıya baxanda hansı üsulla açacağını və qıfılın dəyişdirilməsinin lazım olub-olmadığını deyir." },
+        { "q": "Çilingir xidmətinin qiyməti nə qədərdir?", "a": "Qiyməti çilingir işin növünə görə təklif edir. Bir neçə təklifi müqayisə edib seçirsiniz — sorğu yaratmaq pulsuzdur." }
+      ]
+    },
+    {
+      "slug": "kanalizasiya-ustasi",
+      "aliases": ["kanalizasiya", "kanalizasiya-acilmasi"],
+      "name": "Kanalizasiya ustası",
+      "urgent": true,
+      "category": "Təmir və Tikinti",
+      "sub": "Kanalizasiya ustası",
+      "legacy": ["Kanalizasiya ustası"],
+      "title": "Kanalizasiya açılması — 24/7 tıxanma ustası",
+      "description": "Kanalizasiya, unitaz və ya lavabo tıxanıb? Ellit.az-da kanalizasiya ustası tapın: tıxanmanın açılması, boru dəyişimi, pis qoxunun həlli. Sorğu 24/7.",
+      "h1": "Kanalizasiya ustası — tıxanmanın açılması",
+      "lead": "Su getmir, unitaz daşır, pis qoxu var? Sorğunu indi yarat — kanalizasiya ustaları qiymət və gəliş vaxtı ilə təklif göndərsin.",
+      "jobs": [
+        "Unitaz, lavabo və mətbəx çanağı tıxanmasının açılması",
+        "Mənzil və bina kanalizasiya xətlərinin təmizlənməsi",
+        "Kanalizasiya borularının dəyişdirilməsi və təmiri",
+        "Pis qoxunun səbəbinin tapılması və aradan qaldırılması",
+        "Həyət kanalizasiya quyularının təmizlənməsi"
+      ],
+      "text": [
+        "Tıxanma gözləməyə dözmür: su daşırsa, qonşulara da ziyan dəyə bilər. Ellit.az-da sorğu 24 saat qəbul olunur — harada tıxandığını (unitaz, vanna, mətbəx, bina xətti) yazın ki, usta lazımi avadanlıqla gəlsin.",
+        "Təklifləri qiymət və reytinqə görə müqayisə edin. İşin gedişini tətbiqdə izləyirsiniz, kartla ödəniş iş tamamlanana qədər qorunur."
+      ],
+      "tip": "Tıxanma zamanı suyu axıtmağa davam etməyin — daşmanın qarşısını almaq üçün həmin xəttdən istifadəni dayandırın.",
+      "faq": [
+        { "q": "Kanalizasiya tıxanmasını gecə açdırmaq olar?", "a": "Bəli, sorğu 24 saat qəbul olunur. Onlayn olan ustalar sorğunu görüb təklif göndərə bilər; gəliş vaxtı ustanın məşğulluğundan asılıdır." },
+        { "q": "Qiymət nədən asılıdır?", "a": "Tıxanmanın yerindən, xəttin uzunluğundan və lazım olan avadanlıqdan. Ustalar öz qiymətini təklif edir, siz müqayisə edib seçirsiniz." }
+      ]
+    },
+    {
+      "slug": "kondisioner-ustasi",
+      "aliases": ["kondisioner", "kondisioner-temiri"],
+      "name": "Kondisioner ustası",
+      "urgent": false,
+      "category": "Məişət texnikası",
+      "sub": "Kondisioner təmiri",
+      "legacy": ["Kondisioner ustası"],
+      "title": "Kondisioner ustası — quraşdırma, təmir, freon",
+      "description": "Kondisioner soyutmur, su axıdır və ya quraşdırılmalıdır? Ellit.az-da kondisioner ustası tapın: quraşdırma, freon doldurulması, təmizləmə, təmir.",
+      "h1": "Kondisioner ustası — quraşdırma və təmir",
+      "lead": "Kondisioner soyutmur, isitmir, səs salır və ya içəri su axıdır? Sorğunu yarat, kondisioner ustaları qiymət təklif etsin.",
+      "jobs": [
+        "Kondisionerin quraşdırılması, sökülməsi və yerinin dəyişdirilməsi",
+        "Freon doldurulması və sızmanın tapılması",
+        "Daxili və xarici blokun təmizlənməsi, profilaktika",
+        "Soyutmama, isitməmə və su axması probleminin həlli",
+        "Elektron lövhə və ventilyator təmiri"
+      ],
+      "text": [
+        "Yayın istisində və ya qışın soyuğunda kondisionerin xarab olması gözləməyə imkan vermir. Ellit.az-da kondisionerin markasını və problemi yazın — ustalar qiymət və gəliş vaxtı ilə təklif göndərsin.",
+        "İldə bir-iki dəfə təmizlənmə kondisionerin ömrünü uzadır və elektrik sərfiyyatını azaldır. Profilaktik xidməti də eyni qaydada sifariş edə bilərsiniz."
+      ],
+      "faq": [
+        { "q": "Kondisioner quraşdırılmasının qiyməti nə qədərdir?", "a": "Qiymət kondisionerin gücündən, borunun uzunluğundan və quraşdırma yerindən asılıdır. Ustalardan təklif alıb müqayisə edin — sorğu pulsuzdur." },
+        { "q": "Freon doldurmaq lazım olduğunu necə bilim?", "a": "Kondisioner işləyir, amma zəif soyudursa, səbəb freon azalması ola bilər. Usta yerində təzyiqi yoxlayıb dəqiq deyir." }
+      ]
+    },
+    {
+      "slug": "kombi-ustasi",
+      "aliases": ["kombi", "kombi-temiri"],
+      "name": "Kombi ustası",
+      "urgent": true,
+      "category": "Məişət texnikası",
+      "sub": "Kombi təmiri",
+      "legacy": ["Kombi ustası"],
+      "title": "Kombi ustası çağır — kombi təmiri və servisi",
+      "description": "Kombi işləmir, xəta verir və ya isti su gəlmir? Ellit.az-da kombi ustası tapın: təmir, servis, quraşdırma, radiator sistemi. Sorğu 24/7 qəbul olunur.",
+      "h1": "Kombi ustası — kombi təmiri və servisi",
+      "lead": "Kombi yanmır, xəta kodu göstərir, təzyiq düşür? Sorğunu istənilən saatda yarat — kombi ustaları qiymət və gəliş vaxtı ilə təklif göndərsin.",
+      "jobs": [
+        "Kombinin quraşdırılması və işə salınması",
+        "Xəta kodlarının səbəbinin tapılması və təmir",
+        "İllik servis və təmizlənmə",
+        "Radiator sisteminin havasının alınması, təzyiqin bərpası",
+        "Ehtiyat hissələrinin (nasos, sensor, lövhə) dəyişdirilməsi"
+      ],
+      "text": [
+        "Qışda kombinin dayanması evi tez soyudur. Ellit.az-da kombinin markasını, xəta kodunu (ekranda görünürsə) və problemi yazın — usta lazımi hissə ilə gəlməyə hazırlaşa bilsin.",
+        "Mövsümdən əvvəl servis kombinin təhlükəsiz və qənaətli işləməsinə kömək edir. Servisi də eyni qaydada sifariş edə bilərsiniz."
+      ],
+      "tip": "Qaz qoxusu hiss etsəniz, kombini və işıqları yandırıb-söndürməyin, qaz kranını bağlayın, otağı havalandırın və 104 qaz qəza xidmətinə zəng edin.",
+      "faq": [
+        { "q": "Kombi ustasını gecə çağırmaq olar?", "a": "Bəli, sorğu 24 saat qəbul olunur. Onlayn olan kombi ustaları sorğunu görüb təklif göndərə bilər; gəliş vaxtı ustanın məşğulluğundan asılıdır." },
+        { "q": "Kombi servisi nə vaxt edilməlidir?", "a": "Ən yaxşısı ildə bir dəfə, istilik mövsümündən əvvəl. Servis zamanı usta kombini təmizləyir, təzyiqi və təhlükəsizlik sistemlərini yoxlayır." }
+      ]
+    },
+    {
+      "slug": "soyuducu-ustasi",
+      "aliases": ["soyuducu", "soyuducu-temiri"],
+      "name": "Soyuducu ustası",
+      "urgent": true,
+      "category": "Məişət texnikası",
+      "sub": "Soyuducu ustası",
+      "legacy": ["Soyuducu ustası"],
+      "title": "Soyuducu ustası — evdə soyuducu təmiri",
+      "description": "Soyuducu soyutmur, buz bağlayır və ya səs salır? Ellit.az-da soyuducu ustası tapın: evdə təmir, freon doldurulması, kompressor və termostat dəyişimi.",
+      "h1": "Soyuducu ustası — evdə soyuducu təmiri",
+      "lead": "Soyuducu soyutmur, dondurucu buz bağlayır, altından su axır? Sorğunu yarat, soyuducu ustaları qiymət və gəliş vaxtı ilə təklif göndərsin.",
+      "jobs": [
+        "Soyutmama və zəif soyutma probleminin həlli",
+        "Freon doldurulması və sızmanın tapılması",
+        "Kompressor, termostat və rele dəyişdirilməsi",
+        "No Frost sistemi və buz bağlama probleminin həlli",
+        "Səs-küy və su axmasının səbəbinin aradan qaldırılması"
+      ],
+      "text": [
+        "Soyuducu xarab olanda içindəki ərzaq tez xarab olur, ona görə usta tapmağı gecikdirmək olmaz. Ellit.az-da soyuducunun markasını və problemi yazın — ustalar evinizə gəlib yerində təmir edir.",
+        "Təklifləri qiymət və reytinqə görə müqayisə edin, kartla ödəniş iş tamamlanana qədər qorunur."
+      ],
+      "faq": [
+        { "q": "Soyuducunu emalatxanaya aparmaq lazımdır?", "a": "Əksər hallarda yox — usta evə gəlib yerində təmir edir. Mürəkkəb hallarda usta bunu əvvəlcədən deyir." },
+        { "q": "Təmirin qiyməti nə qədərdir?", "a": "Nasazlığın növündən və dəyişdiriləcək hissədən asılıdır. Ustalardan təklif alıb müqayisə edin — sorğu pulsuzdur." }
+      ]
+    },
+    {
+      "slug": "paltaryuyan-ustasi",
+      "aliases": ["paltaryuyan", "paltaryuyan-temiri"],
+      "name": "Paltaryuyan ustası",
+      "urgent": false,
+      "category": "Məişət texnikası",
+      "sub": "Paltaryuyan təmiri",
+      "legacy": ["Paltaryuyan ustası"],
+      "title": "Paltaryuyan ustası — paltaryuyan maşın təmiri",
+      "description": "Paltaryuyan su çəkmir, sıxmır və ya xəta verir? Ellit.az-da paltaryuyan ustası tapın: evdə təmir, nasos və isitmə elementi dəyişimi, quraşdırma.",
+      "h1": "Paltaryuyan ustası — evdə təmir",
+      "lead": "Paltaryuyan maşın su çəkmir, boşaltmır, sıxmır və ya qapısı açılmır? Sorğunu yarat, ustalar qiymət təklif etsin.",
+      "jobs": [
+        "Su çəkməmə və suyu boşaltmama probleminin həlli",
+        "Sıxmama və barabanın fırlanmaması",
+        "Xəta kodlarının səbəbinin tapılması",
+        "Nasos, isitmə elementi (TEN) və rezin manjetin dəyişdirilməsi",
+        "Paltaryuyan maşının quraşdırılması və qoşulması"
+      ],
+      "text": [
+        "Paltaryuyan maşının markasını və ekranda görünən xəta kodunu yazın — usta hansı hissənin lazım ola biləcəyini əvvəlcədən bilsin. Ustalar evə gəlib yerində təmir edir.",
+        "Təklifləri qiymət və reytinqə görə müqayisə edin, işin gedişini tətbiqdə izləyin."
+      ],
+      "faq": [
+        { "q": "Paltaryuyan təmiri nə qədər çəkir?", "a": "Sadə nasazlıqlar adətən yerində həll olunur. Hissə sifariş etmək lazım olsa, usta bunu və müddəti əvvəlcədən bildirir." },
+        { "q": "Qiymət nə qədərdir?", "a": "Nasazlığın növündən asılıdır. Bir neçə ustadan təklif alıb müqayisə edin — sorğu pulsuzdur." }
+      ]
+    },
+    {
+      "slug": "evakuator",
+      "aliases": ["evakuator-xidmeti", "evakuator-cagir"],
+      "name": "Evakuator",
+      "urgent": true,
+      "category": "Avtomobil xidmətləri",
+      "sub": "Evakuator xidməti",
+      "legacy": ["Evakuator xidməti"],
+      "title": "Evakuator çağır — 24 saat evakuator xidməti",
+      "description": "Maşın yolda qaldı? Ellit.az-da evakuator sifariş edin: nasaz və qəzalı avtomobilin daşınması, Bakı daxili və rayonlara. Sorğu 24/7 qəbul olunur.",
+      "h1": "Evakuator xidməti — avtomobilin daşınması",
+      "lead": "Avtomobil işə düşmür, qəza olub və ya maşını başqa yerə daşımaq lazımdır? Ünvanı xəritədə göstər — evakuator sahibləri qiymət və gəliş vaxtı ilə təklif göndərsin.",
+      "jobs": [
+        "Nasaz və qəzalı avtomobilin daşınması",
+        "Bakı daxilində və rayonlara daşınma",
+        "Avtomobilin servisə və ya parkinqə aparılması",
+        "Akkumulyatoru işə salmaq (primiçka) — ayrıca xidmət kimi",
+        "Yolda təkər problemi üçün səyyar təkər xidməti"
+      ],
+      "text": [
+        "Yolda qalanda vaxt itirməmək üçün sorğuda avtomobilin növünü, harada olduğunu və hara aparılacağını yazın. Sorğu 24 saat qəbul olunur — onlayn olan evakuatorlar təklif göndərə bilər.",
+        "Bəzən evakuatora ehtiyac olmur: akkumulyator boşalıbsa primiçka, təkər deşilibsə səyyar təkər ustası kifayət edir. Bu xidmətləri də Ellit.az-da sifariş edə bilərsiniz."
+      ],
+      "tip": "Yolda dayanmısınızsa, qəza işıqlarını yandırın, qəza dayanma nişanını qoyun və təhlükəsiz yerdə gözləyin.",
+      "faq": [
+        { "q": "Gecə evakuator tapmaq olar?", "a": "Bəli, sorğu 24 saat qəbul olunur. Onlayn olan evakuator sahibləri sorğunu görüb təklif göndərə bilər; gəliş vaxtı məsafədən və məşğulluqdan asılıdır." },
+        { "q": "Evakuatorun qiyməti nədən asılıdır?", "a": "Əsasən məsafədən, avtomobilin növündən və vəziyyətindən. Təklifləri müqayisə edib seçirsiniz." }
+      ]
+    },
+    {
+      "slug": "seyyar-teker-temiri",
+      "aliases": ["seyyar-teker", "teker-temiri"],
+      "name": "Səyyar təkər təmiri",
+      "urgent": true,
+      "category": "Avtomobil xidmətləri",
+      "sub": "Səyyar təkər təmiri",
+      "legacy": ["Səyyar təkər təmiri"],
+      "title": "Səyyar təkər təmiri — yerində təkər xidməti",
+      "description": "Təkər deşildi, ehtiyat təkər yoxdur? Ellit.az-da səyyar təkər ustası çağırın: yerində yamaq, təkər dəyişimi, hava vurulması. Sorğu 24/7 qəbul olunur.",
+      "h1": "Səyyar təkər təmiri — usta yanınıza gəlsin",
+      "lead": "Təkər yolda deşildi və ya həyətdə yatıb? Ünvanı göstər — səyyar təkər ustaları qiymət və gəliş vaxtı ilə təklif göndərsin.",
+      "jobs": [
+        "Deşilmiş təkərin yerində yamaqlanması",
+        "Ehtiyat təkərin taxılması",
+        "Təkərə hava vurulması",
+        "Təkər və diskin dəyişdirilməsi",
+        "Akkumulyatoru işə salmaq (primiçka)"
+      ],
+      "text": [
+        "Təkər problemi üçün maşını servisə aparmaq həmişə mümkün olmur. Səyyar usta lazımi avadanlıqla olduğunuz yerə gəlir. Sorğuda avtomobilin növünü və təkərin ölçüsünü (bilirsinizsə) yazın.",
+        "Sorğu 24 saat qəbul olunur, təklifləri qiymət və reytinqə görə müqayisə edə bilərsiniz."
+      ],
+      "faq": [
+        { "q": "Gecə səyyar təkər ustası gəlir?", "a": "Sorğu 24 saat qəbul olunur; onlayn olan ustalar sorğunu görüb təklif göndərə bilər. Gəliş vaxtı məsafədən və məşğulluqdan asılıdır." },
+        { "q": "Hər deşik yerində yamaqlanır?", "a": "Əksər kiçik deşiklər yerində yamaqlanır. Yan divardakı və ya böyük zədələrdə usta təkərin dəyişdirilməsini tövsiyə edə bilər." }
+      ]
+    },
+    {
+      "slug": "mebel-ustasi",
+      "aliases": ["mebel", "mebel-temiri"],
+      "name": "Mebel ustası",
+      "urgent": false,
+      "category": "Mebel və İnteryer",
+      "sub": "Mebel təmiri",
+      "legacy": ["Mebel ustası"],
+      "title": "Mebel ustası — mebel yığılması və təmiri",
+      "description": "Mebel yığmaq, mətbəx mebeli quraşdırmaq və ya divan təmiri lazımdır? Ellit.az-da mebel ustası tapın, təklifləri müqayisə edin, onlayn sifariş edin.",
+      "h1": "Mebel ustası — yığma, quraşdırma, təmir",
+      "lead": "Yeni dolab yığılmalıdır, mətbəx mebeli quraşdırılmalıdır və ya divan təmirə ehtiyac duyur? Sorğunu yarat, mebel ustaları qiymət təklif etsin.",
+      "jobs": [
+        "Dolab, çarpayı və komodun yığılması",
+        "Mətbəx mebelinin quraşdırılması",
+        "Divan və kreslonun təmiri, üzlənməsi",
+        "Qapaq, petlə və siyirmə mexanizmlərinin dəyişdirilməsi",
+        "Ofis mebellərinin yığılması",
+        "Köçmə zamanı mebelin sökülüb yenidən yığılması"
+      ],
+      "text": [
+        "Mebelin növünü, sayını və mümkünsə şəklini sorğuya əlavə edin — usta işin həcmini düzgün qiymətləndirsin. Təklifləri qiymət, reytinq və rəylərə görə müqayisə edin.",
+        "İşin vaxtını özünüzə uyğun seçirsiniz, ustanın gəlişini tətbiqdə izləyirsiniz."
+      ],
+      "faq": [
+        { "q": "Mebel yığılmasının qiyməti nə qədərdir?", "a": "Mebelin növündən və sayından asılıdır. Ustalardan təklif alıb müqayisə edin — sorğu pulsuzdur." },
+        { "q": "Usta lazımi alətlərlə gəlir?", "a": "Bəli, mebel ustaları öz alətləri ilə gəlir. Xüsusi hissə (petlə, dəstək və s.) lazımdırsa, bunu sorğuda qeyd edin." }
+      ]
+    },
+    {
+      "slug": "ev-temiri",
+      "aliases": ["temir", "ev-temiri-ustasi"],
+      "name": "Ev təmiri",
+      "urgent": false,
+      "category": "Təmir və Tikinti",
+      "sub": "Ev təmiri",
+      "legacy": ["Ev təmiri"],
+      "title": "Ev təmiri ustaları — təmir və tikinti işləri",
+      "description": "Ev təmiri üçün usta axtarırsınız? Ellit.az-da malyar, kafel, laminat, dartma tavan, divar kağızı, qapı-pəncərə ustaları — təklifləri müqayisə edin.",
+      "h1": "Ev təmiri — bütün təmir ustaları bir yerdə",
+      "lead": "Kiçik düzəlişdən tam təmirə qədər: işi təsvir et, təmir ustaları qiymət təklif etsin, ən uyğununu seç.",
+      "jobs": [
+        "Malyar, suvaq və şpatlyovka işləri",
+        "Kafel-metlax döşənməsi və təmiri",
+        "Laminat və parket döşənməsi",
+        "Dartma tavan quraşdırılması",
+        "Divar kağızı vurulması",
+        "Plastik qapı-pəncərə və balkon işləri"
+      ],
+      "text": [
+        "Təmir işlərinin qiyməti sahədən və materialdan çox asılıdır. Sorğuda otağın ölçüsünü, görüləcək işləri və şəkilləri əlavə edin — ustalar dəqiqə yaxın qiymət versin.",
+        "Bir neçə ustadan təklif alıb müqayisə edin, reytinq və rəylərə baxın. İşin mərhələlərini tətbiqdə izləyirsiniz."
+      ],
+      "faq": [
+        { "q": "Təmir üçün usta necə seçim?", "a": "Təkliflərdə qiyməti, ustanın reytinqini və əvvəlki müştərilərin rəylərini müqayisə edin. Sualınız varsa, ustaya tətbiqdə yaza bilərsiniz." },
+        { "q": "Material ustadandır?", "a": "Bu, razılaşmadan asılıdır. Materialı kimin alacağını sorğuda və ya ustayla yazışmada dəqiqləşdirin." }
+      ]
+    },
+    {
+      "slug": "temizlik-xidmeti",
+      "aliases": ["temizlik", "xadime", "ev-temizliyi"],
+      "name": "Təmizlik xidməti",
+      "urgent": false,
+      "category": "Ev işləri",
+      "sub": "Xadimə",
+      "legacy": ["Təmizlik xidməti"],
+      "title": "Təmizlik xidməti — ev və ofis təmizliyi, xadimə",
+      "description": "Ev, ofis və ya təmirdən sonra təmizlik lazımdır? Ellit.az-da təmizlik xidməti və xadimə tapın, təklifləri müqayisə edin, onlayn sifariş edin.",
+      "h1": "Təmizlik xidməti — ev və ofis təmizliyi",
+      "lead": "Ümumi təmizlik, təmirdən sonra təmizlik və ya daimi xadimə — sorğunu yarat, təklifləri müqayisə et.",
+      "jobs": [
+        "Ümumi ev təmizliyi",
+        "Təmirdən sonra təmizlik",
+        "Ofis təmizliyi",
+        "Pəncərə və şüşələrin yuyulması",
+        "Mətbəx və hamamın dərin təmizliyi",
+        "Daimi xadimə xidməti"
+      ],
+      "text": [
+        "Sorğuda evin və ya ofisin sahəsini, otaq sayını və hansı işlərin görüləcəyini yazın. Təklifləri qiymət, reytinq və rəylərə görə müqayisə edin.",
+        "Təmizlik vaxtını özünüzə uyğun seçirsiniz. Daimi xidmət lazımdırsa, bunu sorğuda qeyd edin."
+      ],
+      "faq": [
+        { "q": "Təmizlik vasitələri kimdəndir?", "a": "Bu, razılaşmadan asılıdır. Vasitələri kimin gətirəcəyini sorğuda və ya yazışmada dəqiqləşdirin." },
+        { "q": "Təmizliyin qiyməti nə qədərdir?", "a": "Sahədən və işin növündən asılıdır. Bir neçə təklif alıb müqayisə edin — sorğu pulsuzdur." }
+      ]
+    }
+  ],
+  "hubs": [
+    {
+      "path": "/24-saat-usta",
+      "breadcrumb": "24 saat usta",
+      "badge": "Sorğu 24/7 qəbul olunur",
+      "title": "24 saat usta xidməti — təcili usta çağır",
+      "description": "Gecə və ya bayram günü usta lazımdır? Ellit.az-da sorğu 24/7 qəbul olunur: santexnik, elektrik, çilingir, kombi ustası, evakuator. Aktiv ustalardan təklif al.",
+      "h1": "24 saat usta xidməti — təcili usta çağır",
+      "lead": "Boru partladı, işıq getdi, qapı bağlı qaldı və ya maşın yolda qaldı? Ellit.az-da sorğunu günün istənilən saatında yarada bilərsən — hazırda onlayn olan ustalar görüb qiymət və gəliş vaxtı ilə təklif göndərir.",
+      "linksTitle": "Təcili lazım olan ustalar",
+      "linkPrefix": "24 saat ",
+      "only": "urgent",
+      "sections": [
+        {
+          "h2": "Gecə də usta tapmaq olar?",
+          "p": [
+            "Ellit.az-da sorğu 24 saat, həftənin yeddi günü qəbul olunur. Sorğunu göndərəndə onu ərazinizdə işləyən və həmin an onlayn olan ustalar görür. Təklif sürəti saatdan və ərazidən asılıdır — gecə saatlarında usta sayı gündüzdən az ola bilər, ona görə təcili olduğunu sorğuda mütləq qeyd edin.",
+            "Hər təklifdə usta qiyməti və gələ biləcəyi vaxtı yazır. Siz təklifləri müqayisə edib ən uyğununu seçirsiniz, ustanın gəlişini tətbiqdə izləyirsiniz."
+          ]
+        },
+        {
+          "h2": "Usta gələnə qədər nə etməli",
+          "p": [
+            "Su sızırsa — mənzilin əsas su kranını bağlayın. Elektrikdə qığılcım və ya yanıq qoxusu varsa — şitdə əsas avtomatı söndürün. Qaz qoxusu hiss edirsinizsə — qaz kranını bağlayın, işıqları yandırıb-söndürməyin, otağı havalandırın və 104 qaz qəza xidmətinə zəng edin. Yolda qalmısınızsa — qəza işıqlarını yandırıb təhlükəsiz yerdə gözləyin.",
+            "Həyat üçün təhlükə olduqda əvvəlcə 112 xilasetmə xidmətinə zəng edin."
+          ]
+        }
+      ],
+      "faq": [
+        { "q": "Gecə saat 3-də usta çağırmaq olar?", "a": "Sorğunu istənilən saatda göndərə bilərsiniz. Onu həmin an onlayn olan ustalar görür və təklif göndərir. Gecə saatlarında usta sayı az ola bilər, təklif gəlmə sürəti ərazidən asılıdır." },
+        { "q": "Təcili usta nə qədər tez gəlir?", "a": "Ustalar təklifdə gələ biləcəkləri vaxtı yazırlar, siz ən uyğun vaxtı seçirsiniz. Gəliş vaxtı ustanın məşğulluğundan və ünvandan asılıdır." },
+        { "q": "Gecə xidmətinin qiyməti fərqlidir?", "a": "Qiyməti hər usta özü təklif edir; bəzi ustalar gecə və bayram günləri üçün fərqli qiymət verə bilər. Təklifləri müqayisə edib seçirsiniz." },
+        { "q": "Ödənişi nə vaxt edirəm?", "a": "Kartla və ya nağd ödəyə bilərsiniz. Kartla ödəyəndə məbləğ iş tamamlanana qədər Ellit.az-da qorunur və iş təsdiqlənəndən sonra ustaya köçürülür." }
+      ]
+    },
+    {
+      "path": "/usta-xidmeti",
+      "breadcrumb": "Usta xidməti",
+      "badge": "Onlayn usta xidməti",
+      "title": "Usta xidməti — onlayn usta çağır, Bakı",
+      "description": "Usta lazımdır? Ellit.az-da yoxlanılmış ustalardan onlayn sifariş edin: santexnik, elektrik, çilingir, kondisioner, kombi, təmir. Pulsuz sorğu, sürətli təkliflər.",
+      "h1": "Usta xidməti — yoxlanılmış ustadan onlayn sifariş et",
+      "lead": "Santexnik, elektrik, kondisioner ustası, mebel ustası və onlarla usta xidmətini Ellit.az üzərindən sifariş edin. Sorğu yaradın, dəqiqələr içində təkliflər alın, ən uyğun ustanı seçib evinizə çağırın.",
+      "linksTitle": "Usta xidməti növləri",
+      "linkPrefix": "",
+      "only": "all",
+      "sections": [
+        {
+          "h2": "Ellit.az ilə usta xidməti",
+          "p": [
+            "Ellit.az Azərbaycanın onlayn usta və xidmət platformasıdır. Evdə və ya ofisdə usta lazım olduqda — istər santexnik, istər elektrik, istər kondisioner, kombi, mebel və ya təmir ustası — sadəcə sorğu yaradın. Ustalar sizə təklif göndərir: qiymət və gələ biləcəkləri vaxt.",
+            "Təklifləri qiymət, reytinq və rəylərə görə müqayisə edin, ən uyğun ustanı seçin. Ustanın gəlişini və işin mərhələlərini tətbiqdə izləyirsiniz; kartla ödəniş iş tamamlanana qədər qorunur. Sorğu 24/7 qəbul olunur."
+          ]
+        }
+      ],
+      "faq": [
+        { "q": "Onlayn usta xidmətini necə sifariş edim?", "a": "Lazım olan xidməti (santexnik, elektrik, kondisioner ustası və s.) seçin, problemi qısaca yazıb ünvanı göstərin. Ustalar dəqiqələr içində təklif göndərir — ən uyğun qiymət və reytinqi seçirsiniz." },
+        { "q": "Usta xidmətinin qiyməti nə qədərdir?", "a": "Qiymət işin növündən və həcmindən asılıdır. Sorğu yaratmaq pulsuzdur: bir neçə ustadan təklif alıb müqayisə edirsiniz, heç bir ilkin ödəniş tələb olunmur." },
+        { "q": "Evə usta çağıra bilərəmmi?", "a": "Bəli. Ünvanı və uyğun vaxtı qeyd edin, usta evinizə gəlsin. Ustanın gəlişini və işin mərhələlərini tətbiqdə izləyirsiniz." },
+        { "q": "Ustalar etibarlıdırmı?", "a": "Ustalar Ellit.az-da yoxlanılır və hər işdən sonra müştərilər tərəfindən qiymətləndirilir. Kartla ödəniş iş tamamlanana qədər qorunur." }
+      ]
+    }
+  ],
+  "steps": [
+    { "t": "Sorğu yarat", "d": "Problemi qısaca yaz, istəsən şəkil əlavə et, ünvanı xəritədə göstər. Pulsuzdur." },
+    { "t": "Təklifləri müqayisə et", "d": "Ustalar qiymət və gəliş vaxtı ilə təklif göndərir. Reytinq və rəylərə bax." },
+    { "t": "Ustanı seç və izlə", "d": "Uyğun təklifi qəbul et, ustanın gəlişini tətbiqdə izlə. Kartla ödəniş iş bitənə qədər qorunur." }
+  ]
+}

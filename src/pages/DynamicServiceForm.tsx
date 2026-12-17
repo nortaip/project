@@ -143,6 +143,8 @@ export default function DynamicServiceForm() {
   const { user } = useAuthStore();
   const urlParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
   const urlCategoryLabel = urlParams.get('category');
+  // SEO səhifələrindən gələndə alt növ də əvvəlcədən seçilir (?sub=Santexnik)
+  const urlSubLabel = urlParams.get('sub');
 
   // ── Wizard state ───────────────────────────────────────────────
   // 0 = welcome, 1 = category, 2 = questions, 3 = confirm, 4 = success
@@ -227,6 +229,20 @@ export default function DynamicServiceForm() {
         setLoadingSubcats(false);
       });
   }, [categoryId]);
+
+  // ── 3b. Alt növü URL-dən seç (bir dəfə, alt növlər yükləndikdən sonra) ──
+  const [urlSubApplied, setUrlSubApplied] = useState(false);
+  useEffect(() => {
+    if (!urlSubLabel || urlSubApplied || subcategoryId || subcategories.length === 0) return;
+    const target = urlSubLabel.trim().toLowerCase();
+    const found = subcategories.find((s) =>
+      [s.label, s.label_ru, s.label_en, s.label_zh]
+        .filter((x): x is string => Boolean(x))
+        .some((x) => x.trim().toLowerCase() === target),
+    );
+    setUrlSubApplied(true);
+    if (found) setSubcategoryId(found.id);
+  }, [urlSubLabel, urlSubApplied, subcategoryId, subcategories]);
 
   // ── 4. Questions + prices fetch on subcategory change ─────────
   useEffect(() => {

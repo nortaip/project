@@ -615,7 +615,10 @@
       "subscribed": "Təşəkkürlər! Abunə oldun."
     },
     "rights": "© {{year}} Ellit.az — Bütün hüquqlar qorunur",
-    "madeIn": "Bakıda hazırlanıb 🇦🇿"
+    "madeIn": "Bakıda hazırlanıb 🇦🇿",
+    "popularServices": "Populyar xidmətlər",
+    "urgent24": "24 saat usta",
+    "allMasters": "Usta xidməti"
   },
   "errorPage": {
     "title": "Xəta baş verdi",

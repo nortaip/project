@@ -48,47 +48,45 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 
-  <!-- ── Default SEO meta (Helmet hər səhifədə yenidən override edir) ── -->
-  <title>Usta xidməti və onlayn xidmət sifarişi | Ellit.az</title>
-  <meta name="description"
-    content="Usta xidməti lazımdır? Ellit.az-da yoxlanılmış ustalardan onlayn sifariş edin — santexnik, elektrik, kondisioner, təmir, təmizlik və yüzlərlə xidmət. Dəqiqələr içində təklif, qiymət müqayisəsi, evə usta çağır, təhlükəsiz ödəniş." />
+  <!-- ── Default SEO meta ──────────────────────────────────────
+       data-rh="true" olan teqləri react-helmet-async (<SEO>) hər səhifədə
+       ƏVƏZ edir — əks halda səhifədə iki description / og teqi qalırdı.
+       canonical burada YOXDUR: bu fayl bütün SPA ünvanları üçün qaytarılır
+       və "canonical = ana səhifə" Google-a hər səhifənin ana səhifənin
+       təkrarı olduğunu deyirdi. Hər səhifə öz canonical-ını <SEO> ilə yazır;
+       SEO səhifələri (scripts/prerender-seo.mjs) isə hazır HTML-də. -->
+  <title>Usta xidməti 24/7 — onlayn usta çağır | Ellit.az</title>
+  <meta name="description" data-rh="true"
+    content="Usta lazımdır? Ellit.az-da yoxlanılmış ustalardan onlayn sifariş edin — santexnik, elektrik, çilingir, kondisioner, kombi, təmir, təmizlik. Sorğu 24/7 qəbul olunur, təkliflər dəqiqələr içində." />
   <meta name="keywords"
-    content="usta xidməti, usta sifariş et, evə usta çağır, onlayn usta, santexnik, elektrik usta, kondisioner ustası, mebel ustası, təmir, təmizlik, xidmət sifarişi, Bakı usta, Azərbaycan, Ellit" />
+    content="usta xidməti, 24 saat usta, təcili usta, usta çağır, evə usta çağır, onlayn usta, santexnik, elektrik ustası, çilingir, kondisioner ustası, kombi ustası, evakuator, təmir, təmizlik, xidmət sifarişi, Bakı usta, Ellit" />
   <meta name="author" content="Ellit.az" />
   <meta name="developer" content="Developed by Asif Nasrullazade" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
-  <link rel="canonical" href="https://ellit.az/" />
 
   <!-- ── Sitemap ───────────────────────────────────────────── -->
-  <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+  <link rel="sitemap" type="application/xml" href="/sitemap-index.xml" />
 
   <!-- ── Open Graph / Facebook ─────────────────────────────── -->
-  <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Ellit.az" />
-  <meta property="og:url" content="https://ellit.az/" />
-  <meta property="og:title" content="Usta xidməti və onlayn xidmət sifarişi | Ellit.az" />
-  <meta property="og:description"
-    content="Yoxlanılmış ustalardan onlayn usta xidməti sifariş edin — santexnik, elektrik, kondisioner, təmir, təmizlik. Dəqiqələr içində təklif, evə usta çağır, təhlükəsiz ödəniş." />
-  <meta property="og:image" content="https://ellit.az/og-default.png" />
-  <meta property="og:image:width" content="1200" />
-  <meta property="og:image:height" content="630" />
-  <meta property="og:locale" content="az_AZ" />
-  <meta property="og:locale:alternate" content="ru_RU" />
-  <meta property="og:locale:alternate" content="en_US" />
+  <meta property="og:type" content="website" data-rh="true" />
+  <meta property="og:site_name" content="Ellit.az" data-rh="true" />
+  <meta property="og:title" content="Usta xidməti 24/7 — onlayn usta çağır | Ellit.az" data-rh="true" />
+  <meta property="og:description" data-rh="true"
+    content="Yoxlanılmış ustalardan onlayn usta xidməti sifariş edin — santexnik, elektrik, çilingir, kondisioner, təmir, təmizlik. Sorğu 24/7, təkliflər dəqiqələr içində." />
+  <meta property="og:image" content="https://ellit.az/og-default.png" data-rh="true" />
+  <meta property="og:image:width" content="1200" data-rh="true" />
+  <meta property="og:image:height" content="630" data-rh="true" />
+  <meta property="og:locale" content="az_AZ" data-rh="true" />
 
   <!-- ── Twitter ───────────────────────────────────────────── -->
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:url" content="https://ellit.az/" />
-  <meta name="twitter:title" content="Usta xidməti və onlayn xidmət sifarişi | Ellit.az" />
-  <meta name="twitter:description"
-    content="Yoxlanılmış ustalardan onlayn usta xidməti sifariş edin — santexnik, elektrik, təmir, təmizlik. Evə usta çağır, təhlükəsiz ödəniş." />
-  <meta name="twitter:image" content="https://ellit.az/og-default.png" />
+  <meta name="twitter:card" content="summary_large_image" data-rh="true" />
+  <meta name="twitter:title" content="Usta xidməti 24/7 — onlayn usta çağır | Ellit.az" data-rh="true" />
+  <meta name="twitter:description" data-rh="true"
+    content="Yoxlanılmış ustalardan onlayn usta xidməti sifariş edin — santexnik, elektrik, çilingir, təmir, təmizlik. Sorğu 24/7 qəbul olunur." />
+  <meta name="twitter:image" content="https://ellit.az/og-default.png" data-rh="true" />
 
-  <!-- ── Hreflang ──────────────────────────────────────────── -->
-  <link rel="alternate" hreflang="az" href="https://ellit.az/" />
-  <link rel="alternate" hreflang="ru" href="https://ellit.az/ru/" />
-  <link rel="alternate" hreflang="en" href="https://ellit.az/en/" />
-  <link rel="alternate" hreflang="x-default" href="https://ellit.az/" />
+  <!-- hreflang yoxdur: /ru/ və /en/ ünvanları mövcud deyil (dil saytda
+       seçilir, ünvan dəyişmir) — mövcud olmayan səhifəyə hreflang xətadır. -->
 
   <!-- ── Structured Data (Organization + WebSite) ──────────── -->
   <script type="application/ld+json">

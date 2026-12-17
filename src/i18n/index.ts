@@ -7,6 +7,18 @@ import ruTranslations from './locales/ru.json';
 import enTranslations from './locales/en.json';
 import zhTranslations from './locales/zh.json';
 
+/**
+ * Axtarış botları (Googlebot, Bing, Yandex…) brauzer dili kimi adətən en-US
+ * göndərir — əvvəl Google saytı İNGİLİSCƏ indeksləyirdi və azərbaycanca
+ * axtarışlarda ("usta xidməti", "24 saat santexnik") çıxmırdı. Botlara
+ * saytın əsas dili (az) verilir; insanlar üçün seçim dəyişmir.
+ */
+const isBot =
+  typeof navigator !== 'undefined' &&
+  /bot|crawl|spider|slurp|yandex|bingpreview|lighthouse|facebookexternalhit|embedly|whatsapp|telegram/i.test(
+    navigator.userAgent || '',
+  );
+
 i18n
   .use(LanguageDetector)
   .use(initReactI18next)
@@ -17,6 +29,8 @@ i18n
       ru: { translation: ruTranslations },
       zh: { translation: zhTranslations },
     },
+    // Bot → həmişə az (dil aşkarlanması atlanır, localStorage-a yazılmır)
+    ...(isBot ? { lng: 'az' } : {}),
     fallbackLng: 'az',
     supportedLngs: ['az', 'ru', 'en', 'zh'],
     nonExplicitSupportedLngs: true, // 'az-AZ' → 'az', 'zh-CN' → 'zh'
@@ -38,5 +52,9 @@ i18n.on('languageChanged', (lng) => {
     document.documentElement.lang = lng;
   }
 });
+// İlk aşkarlanan dil handler qoşulmazdan əvvəl seçilir — lang-ı indi də yaz
+if (typeof document !== 'undefined' && i18n.resolvedLanguage) {
+  document.documentElement.lang = i18n.resolvedLanguage;
+}
 
 export default i18n;

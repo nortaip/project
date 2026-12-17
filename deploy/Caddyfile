@@ -61,7 +61,11 @@
 	}
 	@assets path /assets/*
 	header @assets Cache-Control "public, max-age=31536000, immutable"
-	@html path / /index.html
+	# HTML (ana səhifə, SPA ünvanları və hazır SEO səhifələri — /24-saat-usta,
+	# /xidmet/santexnik …) hər dəfə yoxlanılsın: deploy-dan sonra köhnə HTML
+	# silinmiş /assets/*.js faylına istinad edib ağ səhifə göstərməsin.
+	# ETag/Last-Modified ilə dəyişməyibsə 304 qayıdır (yük artmır).
+	@html not path /assets/*
 	header @html Cache-Control "no-cache"
 	# Hüquqi səhifələr — DAİMİ ünvanlar (Google Play, App Store, Meta tətbiq
 	# ayarlarında göstərilib, dəyişdirilməməli/silinməməlidir):

@@ -1,5 +1,21 @@
 # Ellit.az — SEO Guide
 
+> **Yenilənmə (2026-12): hazır HTML SEO səhifələri**
+>
+> - Açar söz səhifələri: `/24-saat-usta`, `/usta-xidmeti`, `/xidmet/santexnik`,
+>   `/xidmet/elektrik`, `/xidmet/cilingir`, `/xidmet/evakuator` … — mətn
+>   **`src/seo/landings.json`**-dadır (yeni xidmət əlavə etmək = oraya bir blok).
+> - `npm run build` = `vite build` → `vite build --ssr src/seo/prerender.tsx` →
+>   `node scripts/prerender-seo.mjs`: hər səhifə `dist/<ünvan>.html` kimi yazılır
+>   (başlıq, description, canonical, JSON-LD və bütün mətn JavaScript-siz görünür),
+>   həmçinin `dist/sitemap-landings.xml`. Caddy `try_files {path} {path}.html`
+>   ilə bu faylları verir. Brauzerdə eyni komponent (`src/seo/LandingView.tsx`)
+>   açılır, canlı bloklar (onlayn ustalar, elanlar) sonradan yüklənir.
+> - `index.html`-də canonical YOXDUR (əvvəl hər səhifədə "canonical = ana səhifə"
+>   idi); `data-rh="true"` teqlərini `<SEO>` hər səhifədə əvəz edir.
+> - Botlara (Googlebot və s.) sayt həmişə azərbaycanca açılır (`src/i18n/index.ts`).
+
+
 Bu sənəd Ellit.az saytının axtarış sistemləri (Google, Yandex, Bing) üçün necə optimallaşdırıldığını və prerendering strategiyasını izah edir.
 
 ---

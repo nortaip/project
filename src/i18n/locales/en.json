@@ -615,7 +615,10 @@
       "subscribed": "Thanks! You're subscribed."
     },
     "rights": "© {{year}} Ellit.az — All rights reserved",
-    "madeIn": "Made in Baku 🇦🇿"
+    "madeIn": "Made in Baku 🇦🇿",
+    "popularServices": "Popular services",
+    "urgent24": "24/7 handyman",
+    "allMasters": "All services"
   },
   "errorPage": {
     "title": "An error occurred",

@@ -16,6 +16,11 @@ import { RequireRole } from './components/RequireRole';
 import { supabase } from './lib/supabase';
 import { syncOAuthMetadataToProfile } from './lib/syncOAuthProfile';
 import { useAuthStore } from './store/auth';
+// SEO səhifələri lazy DEYİL: build zamanı hazır HTML yaradılır və React
+// açılanda eyni məzmunu dərhal göstərməlidir (lazy olsa Suspense fallback
+// mətni bir anlıq silir, səhifə "yanıb-sönür").
+import CategoryLanding from './pages/CategoryLanding';
+import SeoHubPage from './pages/SeoHubPage';
 
 // ── Lazy routes — yalnız açılan səhifə yüklənir (kiçik ilk paket) ──────────
 const named = <K extends string>(p: Promise<Record<K, React.ComponentType<unknown>>>, k: K) =>
@@ -40,8 +45,6 @@ const Brigades = lazy(() => import('./pages/Brigades'));
 const CompleteProfile = lazy(() => named(import('./pages/CompleteProfile'), 'CompleteProfile'));
 const CustomerProfile = lazy(() => import('./pages/CustomerProfile'));
 const DynamicServiceForm = lazy(() => import('./pages/DynamicServiceForm'));
-const CategoryLanding = lazy(() => import('./pages/CategoryLanding'));
-const UstaXidmeti = lazy(() => import('./pages/UstaXidmeti'));
 const EditService = lazy(() => import('./pages/EditService'));
 const Error = lazy(() => import('./pages/Error'));
 const ForgotPassword = lazy(() => named(import('./pages/ForgotPassword'), 'ForgotPassword'));
@@ -258,7 +261,8 @@ export function App() {
           <Route path="/magaza/sifaris/:id" element={<StoreOrderPage />} />
           <Route path="/services" element={<DynamicServiceForm />} />
           <Route path="/xidmet/:slug" element={<CategoryLanding />} />
-          <Route path="/usta-xidmeti" element={<UstaXidmeti />} />
+          <Route path="/usta-xidmeti" element={<SeoHubPage />} />
+          <Route path="/24-saat-usta" element={<SeoHubPage />} />
           <Route path="/providers" element={<Providers />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password" element={<ResetPassword />} />
