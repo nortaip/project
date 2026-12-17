@@ -9,7 +9,6 @@
  *   "build": "node scripts/generate-sitemap.mjs && vite build"
  *
  * Çıxış:
- *   public/sitemap-services.xml
  *   public/sitemap-providers.xml
  *
  * Server: VITE_API_URL (standart https://api.ellit.az) — öz backend-imiz.
@@ -64,32 +63,6 @@ const wrap = (items) => `<?xml version="1.0" encoding="UTF-8"?>
 ${items.join('\n')}
 </urlset>
 `;
-
-async function generateServicesSitemap() {
-  console.log('[sitemap] Fetching services...');
-  const { data, error } = await supabase
-    .from('services')
-    .select('id, updated_at, status')
-    .eq('status', 'active')
-    .limit(50000);
-
-  if (error) {
-    console.warn('[sitemap] services fetch failed:', error.message);
-    return;
-  }
-
-  const items = (data ?? []).map((s) =>
-    urlEntry(`${SITE_URL}/services/${s.id}`, {
-      lastmod: s.updated_at,
-      changefreq: 'weekly',
-      priority: 0.8,
-    }),
-  );
-
-  const out = path.join(PUBLIC_DIR, 'sitemap-services.xml');
-  await fs.writeFile(out, wrap(items), 'utf-8');
-  console.log(`[sitemap] ✔ ${out} (${items.length} URLs)`);
-}
 
 async function generateProvidersSitemap() {
   console.log('[sitemap] Fetching providers...');
@@ -157,8 +130,9 @@ async function generateCategoriesSitemap() {
 (async () => {
   try {
     await fs.mkdir(PUBLIC_DIR, { recursive: true });
+    // generateServicesSitemap() söndürülüb: /book/:id elan səhifəsi ləğv
+    // olunub (ustanın profilinə yönləndirilir) — sitemap-də olmamalıdır
     await Promise.all([
-      generateServicesSitemap(),
       generateProvidersSitemap(),
       generateCategoriesSitemap(),
     ]);

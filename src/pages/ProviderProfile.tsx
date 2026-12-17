@@ -232,10 +232,9 @@ export function ProviderProfile() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {services.map((s) => (
-            <Link
+            <div
               key={s.id}
-              to={`/book/${s.id}`}
-              className="block bg-white rounded-2xl border border-border overflow-hidden hover:border-brand-300 transition-colors"
+              className="block bg-white rounded-2xl border border-border overflow-hidden"
             >
               <div
                 className="w-full h-36 bg-cover bg-center bg-surface-alt"
@@ -264,7 +263,7 @@ export function ProviderProfile() {
                   </span>
                 </div>
               </div>
-            </Link>
+            </div>
           ))}
         </div>
       )}

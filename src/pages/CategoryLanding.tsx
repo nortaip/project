@@ -18,7 +18,7 @@ import {
 } from '../components/SEO';
 import { slugify } from '../lib/slug';
 import { findSeoService, serviceUrl } from '../seo/landings';
-import { ServiceLanding } from './ServiceLanding';
+import { ListingLink, ServiceLanding } from './ServiceLanding';
 
 interface Category {
   id: string;
@@ -28,6 +28,7 @@ interface Category {
 }
 interface ServiceRow {
   id: string;
+  provider_id: string | null;
   title: string;
   price: number | null;
   rating: number | null;
@@ -116,7 +117,7 @@ function GenericCategoryLanding() {
       const [svcRes, provRes] = await Promise.all([
         supabase
           .from('services')
-          .select('id,title,price,rating,location,images')
+          .select('id,provider_id,title,price,rating,location,images')
           .eq('category', label)
           .limit(48),
         categoryId
@@ -287,9 +288,9 @@ function GenericCategoryLanding() {
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {services.map((s) => (
-              <Link
+              <ListingLink
                 key={s.id}
-                to={`/book/${s.id}`}
+                providerId={s.provider_id}
                 className="block bg-white rounded-2xl border border-border overflow-hidden hover:border-brand-300 transition-colors"
               >
                 <div
@@ -313,7 +314,7 @@ function GenericCategoryLanding() {
                     )}
                   </div>
                 </div>
-              </Link>
+              </ListingLink>
             ))}
           </div>
         </section>

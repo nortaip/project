@@ -197,7 +197,7 @@ export function faqPageJsonLd(items: { question: string; answer: string }[]) {
 }
 
 /**
- * Helper: Service JSON-LD (BookService səhifəsi üçün)
+ * Helper: Service JSON-LD (kateqoriya səhifələri üçün)
  */
 export function serviceJsonLd(args: {
   name: string;
