@@ -22,8 +22,6 @@ export interface SeoService {
   /** /services formunda avtomatik seçiləcək kateqoriya / alt növ (prod adları) */
   category: string;
   sub: string;
-  /** services.category köhnə mətn adları — elanları göstərmək üçün */
-  legacy?: string[];
   title: string;
   description: string;
   h1: string;

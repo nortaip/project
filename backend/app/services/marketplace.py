@@ -805,13 +805,6 @@ async def home_overview(db: AsyncSession) -> dict:
             )
         )
 
-        recent = await db.execute(
-            text(
-                "select id, provider_id, title, category, location, created_at"
-                "  from services order by created_at desc limit 5"
-            )
-        )
-
         return {
             "providers": counts.providers,
             "services": counts.services,
@@ -819,7 +812,8 @@ async def home_overview(db: AsyncSession) -> dict:
             "top_providers": [dict(r._mapping) for r in top],
             "categories": [dict(r._mapping) for r in cats],
             "cities": [dict(r._mapping) for r in cities],
-            "recent": [dict(r._mapping) for r in recent],
+            # "recent" (son elanlar) çıxarılıb — elan kartları saytda göstərilmir
+            "recent": [],
         }
 
     return await cached("catalog:home-overview", 60, load)

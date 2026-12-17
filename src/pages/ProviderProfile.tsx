@@ -32,22 +32,11 @@ interface Provider {
   about?: string | null;
 }
 
-interface ServiceItem {
-  id: string;
-  title: string;
-  description: string | null;
-  price: number;
-  category: string;
-  images: string[] | null;
-  rating: number | null;
-}
-
 export function ProviderProfile() {
   const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [provider, setProvider] = useState<Provider | null>(null);
-  const [services, setServices] = useState<ServiceItem[]>([]);
   /** kateqoriya / alt kateqoriya ID → ad (sahələr ID kimi saxlanır) */
   const [fieldNames, setFieldNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -56,15 +45,10 @@ export function ProviderProfile() {
     if (!id) return;
     void Promise.all([
       supabase.from('profiles').select('*').eq('id', id).single(),
-      supabase
-        .from('services')
-        .select('id, title, description, price, category, images, rating')
-        .eq('provider_id', id),
       supabase.from('service_categories').select('id, label'),
       supabase.from('service_subcategories').select('id, label'),
-    ]).then(([pResp, sResp, cResp, scResp]) => {
+    ]).then(([pResp, cResp, scResp]) => {
       setProvider(pResp.data as Provider);
-      setServices((sResp.data ?? []) as ServiceItem[]);
       const names: Record<string, string> = {};
       for (const r of [...(cResp.data ?? []), ...(scResp.data ?? [])] as { id: string; label: string }[])
         names[r.id] = r.label;
@@ -220,53 +204,6 @@ export function ProviderProfile() {
           </button>
         </div>
       </Card>
-
-      {/* Services */}
-      <h2 className="text-xl font-extrabold text-ink mb-3">
-        {t('providerProfile.services')} ({services.length})
-      </h2>
-      {services.length === 0 ? (
-        <Card variant="default" padding="lg" className="text-center text-muted">
-          {t('providerProfile.noServices')}
-        </Card>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {services.map((s) => (
-            <div
-              key={s.id}
-              className="block bg-white rounded-2xl border border-border overflow-hidden"
-            >
-              <div
-                className="w-full h-36 bg-cover bg-center bg-surface-alt"
-                style={{
-                  backgroundImage: s.images?.[0]
-                    ? `url(${s.images[0]})`
-                    : 'linear-gradient(135deg, #EFF4FF, #ECFEFF)',
-                }}
-              />
-              <div className="p-4">
-                <span className="text-xs uppercase font-bold tracking-wide text-brand-600">
-                  {s.category}
-                </span>
-                <h3 className="mt-1 font-extrabold text-ink line-clamp-2 leading-tight">
-                  {s.title}
-                </h3>
-                <div className="mt-3 flex items-center justify-between">
-                  {(s.rating ?? 0) > 0 && (
-                    <span className="inline-flex items-center gap-1 text-xs text-muted">
-                      <Star size={12} className="text-warning fill-warning" />
-                      {Number(s.rating ?? 0).toFixed(1)}
-                    </span>
-                  )}
-                  <span className="font-extrabold text-ink">
-                    {Number(s.price).toFixed(0)} ₼
-                  </span>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
 
     </PageContainer>
   );
