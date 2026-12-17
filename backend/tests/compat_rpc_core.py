@@ -203,10 +203,8 @@ async def main() -> None:
                                    "label_zh": None}], str(d["categories"]))
         check("cities: şəhər vergüldən əvvəlki hissədir",
               d["cities"] == [{"city": "Bakı", "count": 1}], str(d["cities"]))
-        check("recent: id/title/category/location/created_at",
-              len(d["recent"]) == 1 and d["recent"][0]["id"] == svc_id
-              and d["recent"][0]["title"] == "Kran təmiri"
-              and isinstance(d["recent"][0]["created_at"], str), str(d["recent"]))
+        # Elan kartları saytda göstərilmir — son elanlar qaytarılmır
+        check("recent: boşdur (elanlar göstərilmir)", d["recent"] == [], str(d["recent"]))
         r = await rpc("home_overview", {}, ch)
         check("home_overview giriş etmiş istifadəçiyə də 200", r.status_code == 200)
 

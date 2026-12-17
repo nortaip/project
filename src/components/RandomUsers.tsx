@@ -9,7 +9,6 @@ import {
   Car,
   CheckCircle2,
   ChevronDown,
-  Clock,
   CreditCard,
   Droplets,
   Dumbbell,
@@ -77,15 +76,6 @@ function categoryLabel(c: CategoryRow, lang: string): string {
   return v && v.trim() ? v : c.category;
 }
 
-interface RecentService {
-  id: string;
-  provider_id: string | null;
-  title: string;
-  category: string;
-  location: string | null;
-  created_at: string;
-}
-
 interface PlatformStats {
   providers: number;
   services: number;
@@ -125,7 +115,6 @@ export function RandomUsers() {
   const [categories, setCategories] = useState<CategoryRow[]>([]);
   const [stats, setStats] = useState<PlatformStats>({ providers: 0, services: 0, bookings: 0 });
   const [cities, setCities] = useState<{ city: string; count: number }[]>([]);
-  const [recent, setRecent] = useState<RecentService[]>([]);
   // home_overview gələnə qədər data bölmələri eyni ölçülü skeleton göstərir —
   // məzmun sonradan "doğulub" səhifəni aşağı itələməsin (CLS)
   const [loaded, setLoaded] = useState(false);
@@ -149,10 +138,8 @@ export function RandomUsers() {
         top_providers: TopProvider[];
         categories: CategoryRow[];
         cities: { city: string; count: number }[];
-        recent: RecentService[];
       };
       setProviders(d.top_providers ?? []);
-      setRecent(d.recent ?? []);
       setCategories(d.categories ?? []);
       setCities(d.cities ?? []);
       setStats({
@@ -658,74 +645,6 @@ export function RandomUsers() {
           </motion.div>
           )}
         </Reveal>
-      )}
-
-      {/* ═══════════════════ RECENT ACTIVITY ═══════════════════ */}
-      {(!loaded || recent.length > 0) && (
-        <section className="bg-surface-alt border-y border-border">
-          <Reveal className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-            <SectionHeader
-              eyebrow={t('home.recent.title')}
-              title={t('home.recent.title')}
-              subtitle={t('home.recent.subtitle')}
-              actionLabel={t('home.topProviders.viewAll')}
-              actionHref="/services"
-            />
-            <div className="bg-white rounded-3xl border border-border overflow-hidden divide-y divide-border shadow-card">
-              {!loaded &&
-                [0, 1, 2, 3, 4].map((i) => (
-                  <div key={i} aria-hidden className="flex items-center gap-4 p-4 sm:p-5 animate-pulse">
-                    <span className="w-2.5 h-2.5 rounded-full bg-surface-bg shrink-0" />
-                    <div className="flex-1 min-w-0">
-                      <span className="block h-5 w-2/3 rounded-md bg-surface-bg" />
-                      <span className="block mt-1 h-4 w-1/3 rounded-md bg-surface-bg" />
-                    </div>
-                  </div>
-                ))}
-              {recent.map((s) => {
-                const cls = 'group flex items-center gap-4 p-4 sm:p-5 hover:bg-surface-alt transition-colors';
-                const body = (
-                  <>
-                  <span className="w-2.5 h-2.5 rounded-full bg-success animate-pulse-soft shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm font-bold text-ink line-clamp-1 group-hover:text-brand-700 transition-colors">
-                        {s.title}
-                      </span>
-                      <span className="text-[11px] uppercase font-bold tracking-wide text-brand-700 bg-brand-50 px-2 py-0.5 rounded">
-                        {s.category}
-                      </span>
-                    </div>
-                    <div className="mt-1 flex items-center gap-3 text-xs text-muted">
-                      {s.location && (
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin size={12} />
-                          {s.location}
-                        </span>
-                      )}
-                      <span className="inline-flex items-center gap-1">
-                        <Clock size={12} />
-                        {timeAgo(s.created_at, t)}
-                      </span>
-                    </div>
-                  </div>
-                  <ArrowRight size={16} className="text-muted shrink-0 group-hover:text-brand-600 transition-colors" />
-                  </>
-                );
-                // Elan ayrıca səhifədə açılmır — elanı yerləşdirən ustanın profili
-                return s.provider_id ? (
-                  <Link key={s.id} to={`/provider/${s.provider_id}`} className={cls}>
-                    {body}
-                  </Link>
-                ) : (
-                  <div key={s.id} className={cls}>
-                    {body}
-                  </div>
-                );
-              })}
-            </div>
-          </Reveal>
-        </section>
       )}
 
       {/* ═══════════════════ MOBILE APP ═══════════════════ */}
@@ -1362,15 +1281,6 @@ function PhoneMockup() {
       </div>
     </div>
   );
-}
-
-function timeAgo(iso: string, t: (k: string, opts?: Record<string, unknown>) => string): string {
-  const diff = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (diff < 60) return t('time.now');
-  if (diff < 3600) return t('time.minutesAgo', { count: Math.floor(diff / 60) });
-  if (diff < 86400) return t('time.hoursAgo', { count: Math.floor(diff / 3600) });
-  if (diff < 604800) return t('time.daysAgo', { count: Math.floor(diff / 86400) });
-  return new Date(iso).toLocaleDateString();
 }
 
 /** Scroll-triggered count-up. value=0 → "—". */

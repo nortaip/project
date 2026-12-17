@@ -1,9 +1,20 @@
+        {/* Usta kartları kimi (elan kartları artıq göstərilmir) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="bg-white rounded-2xl border border-border p-4 flex items-center gap-3 animate-pulse">
+              <span className="w-14 h-14 rounded-2xl bg-surface-bg shrink-0" />
+              <span className="flex-1 min-w-0">
+                <span className="block h-5 w-2/3 rounded-md bg-surface-bg" />
+                <span className="block mt-1.5 h-3.5 w-1/4 rounded-md bg-surface-bg" />
+              </span>
+            </div>
+          ))}
+        </div>
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import {
   ArrowRight,
   CheckCircle2,
-  MapPin,
   ShieldCheck,
   Sparkles,
   Star,
@@ -12,28 +23,18 @@ import { supabase } from '../lib/supabase';
 import { PageContainer, Skeleton } from '../components/ui';
 import {
   SEO,
-  serviceJsonLd,
   breadcrumbJsonLd,
   faqPageJsonLd,
 } from '../components/SEO';
 import { slugify } from '../lib/slug';
 import { findSeoService, serviceUrl } from '../seo/landings';
-import { ListingLink, ServiceLanding } from './ServiceLanding';
+import { ServiceLanding } from './ServiceLanding';
 
 interface Category {
   id: string;
   label: string;
   label_ru: string | null;
   label_en: string | null;
-}
-interface ServiceRow {
-  id: string;
-  provider_id: string | null;
-  title: string;
-  price: number | null;
-  rating: number | null;
-  location: string | null;
-  images: string[] | null;
 }
 interface ProviderRow {
   id: string;
@@ -69,7 +70,6 @@ export default function CategoryLanding() {
 function GenericCategoryLanding() {
   const { slug } = useParams<{ slug: string }>();
   const [category, setCategory] = useState<Category | null>(null);
-  const [services, setServices] = useState<ServiceRow[]>([]);
   const [providers, setProviders] = useState<ProviderRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -114,25 +114,18 @@ function GenericCategoryLanding() {
         return;
       }
 
-      const [svcRes, provRes] = await Promise.all([
-        supabase
-          .from('services')
-          .select('id,provider_id,title,price,rating,location,images')
-          .eq('category', label)
-          .limit(48),
-        categoryId
-          ? supabase
-              .from('profiles')
-              .select('id,name,avatar_url,rating,is_verified,specialties')
-              .eq('role', 'provider')
-              .contains('specialties', [categoryId])
-              .order('rating', { ascending: false, nullsFirst: false })
-              .limit(24)
-          : Promise.resolve({ data: [] as ProviderRow[] }),
-      ]);
+      // Elanlar göstərilmir — yalnız bu kateqoriyanın ustaları
+      const provRes = categoryId
+        ? await supabase
+            .from('profiles')
+            .select('id,name,avatar_url,rating,is_verified,specialties')
+            .eq('role', 'provider')
+            .contains('specialties', [categoryId])
+            .order('rating', { ascending: false, nullsFirst: false })
+            .limit(24)
+        : { data: [] as ProviderRow[] };
       if (cancelled) return;
       setCategory({ id: categoryId ?? label, label, label_ru: null, label_en: null });
-      setServices((svcRes.data as ServiceRow[]) ?? []);
       setProviders((provRes.data as ProviderRow[]) ?? []);
       setLoading(false);
     })();
@@ -191,14 +184,16 @@ function GenericCategoryLanding() {
         canonical={url}
         type="website"
         jsonLd={[
-          serviceJsonLd({
+          {
+            '@context': 'https://schema.org',
+            '@type': 'Service',
             name: `${label} xidməti`,
+            serviceType: label,
             description,
-            price: services.length
-              ? Math.min(...services.map((s) => Number(s.price ?? 0)).filter((n) => n > 0))
-              : 0,
-            category: label,
-          }),
+            url,
+            provider: { '@type': 'Organization', name: 'Ellit.az', url: 'https://ellit.az/' },
+            areaServed: { '@type': 'Country', name: 'Azerbaijan' },
+          },
           breadcrumbJsonLd([
             { name: 'Ana səhifə', url: 'https://ellit.az/' },
             { name: 'Xidmətlər', url: 'https://ellit.az/services' },
@@ -275,46 +270,6 @@ function GenericCategoryLanding() {
                   )}
                 </div>
               </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Services */}
-      {services.length > 0 && (
-        <section className="mb-10">
-          <h2 className="text-xl sm:text-2xl font-extrabold text-ink tracking-tight mb-4">
-            {label} xidmətləri ({services.length})
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {services.map((s) => (
-              <ListingLink
-                key={s.id}
-                providerId={s.provider_id}
-                className="block bg-white rounded-2xl border border-border overflow-hidden hover:border-brand-300 transition-colors"
-              >
-                <div
-                  className="w-full h-32 bg-cover bg-center bg-surface-alt"
-                  style={{
-                    backgroundImage: s.images?.[0]
-                      ? `url(${s.images[0]})`
-                      : 'linear-gradient(135deg, #EFF4FF, #ECFEFF)',
-                  }}
-                />
-                <div className="p-4">
-                  <h3 className="font-extrabold text-ink line-clamp-2 leading-tight">{s.title}</h3>
-                  <div className="mt-2 flex items-center justify-between text-sm">
-                    {s.location && (
-                      <span className="inline-flex items-center gap-1 text-xs text-muted truncate">
-                        <MapPin size={12} /> {s.location}
-                      </span>
-                    )}
-                    {Number(s.price ?? 0) > 0 && (
-                      <span className="font-extrabold text-ink">{Number(s.price).toFixed(0)} ₼</span>
-                    )}
-                  </div>
-                </div>
-              </ListingLink>
             ))}
           </div>
         </section>

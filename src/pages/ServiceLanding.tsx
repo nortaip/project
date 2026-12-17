@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin, ShieldCheck, Star } from 'lucide-react';
+import { ShieldCheck, Star } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { SEO } from '../components/SEO';
 import { ServiceLandingView, HubLandingView } from '../seo/LandingView';
@@ -24,36 +24,6 @@ interface ProviderCard {
   avatar_url: string | null;
   rating: number | null;
   is_verified?: boolean | null;
-}
-
-interface ListingRow {
-  id: string;
-  provider_id: string | null;
-  title: string;
-  price: number | null;
-  location: string | null;
-  images: string[] | null;
-}
-
-/**
- * Elan kartı — ayrıca elan səhifəsi YOXDUR: klik elanı yerləşdirən ustanın
- * profilini açır (sahibi bilinməsə — sadə kart).
- */
-export function ListingLink({
-  providerId,
-  className,
-  children,
-}: {
-  providerId: string | null;
-  className: string;
-  children: ReactNode;
-}) {
-  if (!providerId) return <div className={className}>{children}</div>;
-  return (
-    <Link to={`/provider/${providerId}`} className={className}>
-      {children}
-    </Link>
-  );
 }
 
 function ProvidersGrid({ title, items }: { title: string; items: ProviderCard[] }) {
@@ -93,51 +63,12 @@ function ProvidersGrid({ title, items }: { title: string; items: ProviderCard[] 
   );
 }
 
-function ListingsGrid({ title, items }: { title: string; items: ListingRow[] }) {
-  return (
-    <section className="mb-10">
-      <h2 className="text-xl sm:text-2xl font-extrabold text-ink tracking-tight mb-4">{title}</h2>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {items.map((s) => (
-          <ListingLink
-            key={s.id}
-            providerId={s.provider_id}
-            className="block bg-white rounded-2xl border border-border overflow-hidden hover:border-brand-300 transition-colors"
-          >
-            <div
-              className="w-full h-32 bg-cover bg-center bg-surface-alt"
-              style={{
-                backgroundImage: s.images?.[0] ? `url(${s.images[0]})` : 'linear-gradient(135deg, #EFF4FF, #ECFEFF)',
-              }}
-            />
-            <div className="p-4">
-              <h3 className="font-extrabold text-ink line-clamp-2 leading-tight">{s.title}</h3>
-              <div className="mt-2 flex items-center justify-between text-sm">
-                {s.location && (
-                  <span className="inline-flex items-center gap-1 text-xs text-muted truncate">
-                    <MapPin size={12} /> {s.location}
-                  </span>
-                )}
-                {Number(s.price ?? 0) > 0 && (
-                  <span className="font-extrabold text-ink">{Number(s.price).toFixed(0)} ₼</span>
-                )}
-              </div>
-            </div>
-          </ListingLink>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 export function ServiceLanding({ s }: { s: SeoService }) {
   const [online, setOnline] = useState<ProviderCard[]>([]);
-  const [listings, setListings] = useState<ListingRow[]>([]);
 
   useEffect(() => {
     let cancelled = false;
     setOnline([]);
-    setListings([]);
     void (async () => {
       // Hazırda onlayn olan və bu alt növü görən ustalar (mobil tətbiqdəki
       // "aktiv ustalar" ilə eyni qayda — category_active_providers)
@@ -147,25 +78,15 @@ export function ServiceLanding({ s }: { s: SeoService }) {
         .eq('label', s.category)
         .maybeSingle();
       const catId = (cat as { id: string } | null)?.id;
-      const [subRes, listRes] = await Promise.all([
-        catId
-          ? supabase
-              .from('service_subcategories')
-              .select('id')
-              .eq('category_id', catId)
-              .eq('label', s.sub)
-              .maybeSingle()
-          : Promise.resolve({ data: null }),
-        (s.legacy ?? []).length
-          ? supabase
-              .from('services')
-              .select('id,provider_id,title,price,location,images')
-              .in('category', s.legacy ?? [])
-              .limit(12)
-          : Promise.resolve({ data: [] }),
-      ]);
+      const subRes = catId
+        ? await supabase
+            .from('service_subcategories')
+            .select('id')
+            .eq('category_id', catId)
+            .eq('label', s.sub)
+            .maybeSingle()
+        : { data: null };
       if (cancelled) return;
-      setListings((listRes.data as ListingRow[]) ?? []);
       if (!catId) return;
       const subId = (subRes.data as { id: string } | null)?.id;
       const { data: act } = await supabase.rpc('category_active_providers', {
@@ -194,7 +115,6 @@ export function ServiceLanding({ s }: { s: SeoService }) {
             {online.length > 0 && (
               <ProvidersGrid title={`Hazırda onlayn: ${s.name.toLocaleLowerCase('az')} (${online.length})`} items={online} />
             )}
-            {listings.length > 0 && <ListingsGrid title={`${s.name} elanları`} items={listings} />}
           </>
         }
       />
