@@ -991,23 +991,20 @@
     "orWeb": "Or continue on the website:",
     "orWebLink": "Book a service",
     "mock": {
-      "hello": "Hi there! 👋",
-      "question": "What do you need today?",
-      "search": "Search services...",
-      "c1": "Plumber",
-      "c2": "Electrician",
-      "c3": "Cleaning",
-      "c4": "Furniture",
-      "c5": "Moving",
-      "c6": "Repairs",
-      "map": "Providers nearby",
       "offers": "3 offers received",
-      "offersSub": "from 35 ₼ · in 20 min",
-      "rating": "Rauf · 4.9",
-      "newOrder": "New order",
-      "job1": "Electrical wiring",
-      "job2": "Tap replacement",
-      "job3": "Air con repair"
+      "offersSub": "from 35 ₼ · in 20 min"
+    },
+    "screensTitle": "Inside the app",
+    "screensSubtitle": "Real screens from the Ellit app — from placing an order to the provider’s arrival.",
+    "screens": {
+      "home": "Home screen",
+      "orders": "Track your orders",
+      "ordersBody": "See at a glance which stage each order is at.",
+      "offers": "Compare offers",
+      "offersBody": "Price, rating, distance and arrival time side by side.",
+      "map": "Providers nearby",
+      "mapBody": "See online providers on the map and open their profiles.",
+      "provider": "Provider dashboard"
     }
   }
 }
