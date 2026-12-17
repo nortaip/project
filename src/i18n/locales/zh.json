@@ -615,7 +615,10 @@
       "subscribed": "谢谢！订阅成功。"
     },
     "rights": "© {{year}} Ellit.az — 版权所有",
-    "madeIn": "巴库制造 🇦🇿"
+    "madeIn": "巴库制造 🇦🇿",
+    "popularServices": "热门服务",
+    "urgent24": "24小时师傅",
+    "allMasters": "全部服务"
   },
   "errorPage": {
     "title": "发生错误",

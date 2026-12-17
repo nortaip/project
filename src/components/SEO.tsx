@@ -9,21 +9,25 @@ import { Helmet } from 'react-helmet-async';
  * line terminator kimi parse olunduğu üçün source kodda saxlamaq olmur.
  */
 const UNSAFE_JSON_LD_CHARS = new RegExp('[<\\u2028\\u2029]', 'g');
-function safeJsonLd(data: unknown): string {
+export function safeJsonLd(data: unknown): string {
   return JSON.stringify(data).replace(
     UNSAFE_JSON_LD_CHARS,
     (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`,
   );
 }
 
-const DEFAULT_TITLE =
-  'Usta xidməti və onlayn xidmət sifarişi | Ellit.az';
+const DEFAULT_TITLE = 'Usta xidməti 24/7 — onlayn usta çağır | Ellit.az';
 const DEFAULT_DESCRIPTION =
-  'Ellit.az — Azərbaycanın onlayn usta və xidmət marketpleysi. Yoxlanılmış ustalardan usta xidməti sifariş edin: santexnik, elektrik, kondisioner, təmir, təmizlik, gözəllik və yüzlərlə xidmət — dəqiqələr içində təkliflər, qiymət müqayisəsi, evə usta çağır, təhlükəsiz ödəniş və zəmanət.';
+  'Usta lazımdır? Ellit.az-da yoxlanılmış ustalardan onlayn sifariş edin — santexnik, elektrik, çilingir, kondisioner, kombi, təmir, təmizlik. Sorğu 24/7 qəbul olunur, təkliflər dəqiqələr içində.';
 const DEFAULT_OG_IMAGE = 'https://ellit.az/og-default.png';
 const SITE_NAME = 'Ellit.az';
 const SITE_URL = 'https://ellit.az';
 const TWITTER_HANDLE = '@ellitaz';
+
+/** Səhifə başlığı: "<title> — Ellit.az" (build-dəki hazır HTML də bunu işlədir) */
+export function pageTitle(title?: string): string {
+  return title ? `${title} — ${SITE_NAME}` : DEFAULT_TITLE;
+}
 
 interface Props {
   /** Page title (sonuna ` — Ellit.az` əlavə olunur) */
@@ -68,9 +72,15 @@ export function SEO({
   jsonLd,
   alternates,
 }: Props) {
-  const fullTitle = title ? `${title} — ${SITE_NAME}` : DEFAULT_TITLE;
+  const fullTitle = pageTitle(title);
+  // Canonical həmişə https://ellit.az + yol: query (?ref=, ?utm_…) və hash
+  // atılır, dev/test hostu yazılmır — eyni səhifənin variantları bir ünvanda
+  // birləşsin
   const url =
-    canonical ?? (typeof window !== 'undefined' ? window.location.href : SITE_URL);
+    canonical ??
+    (typeof window !== 'undefined'
+      ? SITE_URL + (window.location.pathname.replace(/\/+$/, '') || '/')
+      : SITE_URL + '/');
 
   const jsonLdArray = Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : [];
 

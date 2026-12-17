@@ -4,10 +4,9 @@
     <loc>https://ellit.az/sitemap.xml</loc>
   </sitemap>
   <sitemap>
-    <loc>https://ellit.az/sitemap-services.xml</loc>
-  </sitemap>
-  <sitemap>
-    <loc>https://ellit.az/sitemap-providers.xml</loc>
+    <!-- SEO səhifələri (24 saat usta, santexnik, elektrik…): build zamanı
+         scripts/prerender-seo.mjs yaradır (src/seo/landings.json-dan) -->
+    <loc>https://ellit.az/sitemap-landings.xml</loc>
   </sitemap>
   <sitemap>
     <loc>https://ellit.az/sitemap-categories.xml</loc>
