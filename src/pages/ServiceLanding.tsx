@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, ShieldCheck, Star } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -28,10 +28,32 @@ interface ProviderCard {
 
 interface ListingRow {
   id: string;
+  provider_id: string | null;
   title: string;
   price: number | null;
   location: string | null;
   images: string[] | null;
+}
+
+/**
+ * Elan kartı — ayrıca elan səhifəsi YOXDUR: klik elanı yerləşdirən ustanın
+ * profilini açır (sahibi bilinməsə — sadə kart).
+ */
+export function ListingLink({
+  providerId,
+  className,
+  children,
+}: {
+  providerId: string | null;
+  className: string;
+  children: ReactNode;
+}) {
+  if (!providerId) return <div className={className}>{children}</div>;
+  return (
+    <Link to={`/provider/${providerId}`} className={className}>
+      {children}
+    </Link>
+  );
 }
 
 function ProvidersGrid({ title, items }: { title: string; items: ProviderCard[] }) {
@@ -77,9 +99,9 @@ function ListingsGrid({ title, items }: { title: string; items: ListingRow[] }) 
       <h2 className="text-xl sm:text-2xl font-extrabold text-ink tracking-tight mb-4">{title}</h2>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {items.map((s) => (
-          <Link
+          <ListingLink
             key={s.id}
-            to={`/book/${s.id}`}
+            providerId={s.provider_id}
             className="block bg-white rounded-2xl border border-border overflow-hidden hover:border-brand-300 transition-colors"
           >
             <div
@@ -101,7 +123,7 @@ function ListingsGrid({ title, items }: { title: string; items: ListingRow[] }) 
                 )}
               </div>
             </div>
-          </Link>
+          </ListingLink>
         ))}
       </div>
     </section>
@@ -137,7 +159,7 @@ export function ServiceLanding({ s }: { s: SeoService }) {
         (s.legacy ?? []).length
           ? supabase
               .from('services')
-              .select('id,title,price,location,images')
+              .select('id,provider_id,title,price,location,images')
               .in('category', s.legacy ?? [])
               .limit(12)
           : Promise.resolve({ data: [] }),

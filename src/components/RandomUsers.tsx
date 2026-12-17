@@ -79,6 +79,7 @@ function categoryLabel(c: CategoryRow, lang: string): string {
 
 interface RecentService {
   id: string;
+  provider_id: string | null;
   title: string;
   category: string;
   location: string | null;
@@ -681,12 +682,10 @@ export function RandomUsers() {
                     </div>
                   </div>
                 ))}
-              {recent.map((s) => (
-                <Link
-                  key={s.id}
-                  to={`/book/${s.id}`}
-                  className="group flex items-center gap-4 p-4 sm:p-5 hover:bg-surface-alt transition-colors"
-                >
+              {recent.map((s) => {
+                const cls = 'group flex items-center gap-4 p-4 sm:p-5 hover:bg-surface-alt transition-colors';
+                const body = (
+                  <>
                   <span className="w-2.5 h-2.5 rounded-full bg-success animate-pulse-soft shrink-0" />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -711,8 +710,19 @@ export function RandomUsers() {
                     </div>
                   </div>
                   <ArrowRight size={16} className="text-muted shrink-0 group-hover:text-brand-600 transition-colors" />
-                </Link>
-              ))}
+                  </>
+                );
+                // Elan ayrıca səhifədə açılmır — elanı yerləşdirən ustanın profili
+                return s.provider_id ? (
+                  <Link key={s.id} to={`/provider/${s.provider_id}`} className={cls}>
+                    {body}
+                  </Link>
+                ) : (
+                  <div key={s.id} className={cls}>
+                    {body}
+                  </div>
+                );
+              })}
             </div>
           </Reveal>
         </section>

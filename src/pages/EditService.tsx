@@ -111,7 +111,8 @@ export default function EditService() {
       message.error('Yenilənmə alınmadı!');
     } else {
       message.success('Xidmət uğurla yeniləndi!');
-      navigate(`/book/${serviceId}`);
+      // Ayrıca elan səhifəsi yoxdur — elanlar ustanın profilində görünür
+      navigate(user?.id ? `/provider/${user.id}` : '/account');
     }
   };
 

@@ -36,7 +36,8 @@ const AdminRoutes = lazy(() => import('./admin/AdminRoutes'));
 const PaymentSuccess = lazy(() => import('./components/PaymentSuccess'));
 const About = lazy(() => named(import('./pages/About'), 'About'));
 const Download = lazy(() => import('./pages/Download'));
-const BookService = lazy(() => named(import('./pages/BookService'), 'BookService'));
+// Köhnə elan səhifəsi /book/:id → elan sahibinin profilinə yönləndirmə
+const BookRedirect = lazy(() => import('./pages/BookRedirect'));
 const BookingConfirmation = lazy(() => named(import('./pages/BookingConfirmation'), 'BookingConfirmation'));
 const Bookings = lazy(() => named(import('./pages/Bookings'), 'Bookings'));
 const BrigadeDetail = lazy(() => import('./pages/BrigadeDetail'));
@@ -274,7 +275,7 @@ export function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
           <Route path="/provider/:id" element={<ProviderProfile />} />
-          <Route path="/book/:serviceId" element={<BookService />} />
+          <Route path="/book/:serviceId" element={<BookRedirect />} />
           <Route path="/bookings/confirmation" element={<BookingConfirmation />} />
           <Route path="/Mybookings" element={<MyBookings />} />
           <Route path="/my-opportunities" element={<MyOpportunities />} />

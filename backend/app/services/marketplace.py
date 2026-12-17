@@ -807,7 +807,7 @@ async def home_overview(db: AsyncSession) -> dict:
 
         recent = await db.execute(
             text(
-                "select id, title, category, location, created_at"
+                "select id, provider_id, title, category, location, created_at"
                 "  from services order by created_at desc limit 5"
             )
         )
