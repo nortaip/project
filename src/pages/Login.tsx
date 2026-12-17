@@ -10,10 +10,10 @@ import {
   Lock,
   Mail,
   Phone,
-  Zap,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { SEO } from '../components/SEO';
+import { BrandIcon } from '../components/BrandLogo';
 
 interface LocationState {
   message?: string;
@@ -192,15 +192,7 @@ export function Login() {
       <div className="relative z-10 w-full max-w-lg">
         {/* Brand mark */}
         <div className="flex flex-col items-center mb-7">
-          <div
-            className="w-16 h-16 rounded-[20px] flex items-center justify-center text-white shadow-[0_8px_24px_rgba(37,99,235,0.35)]"
-            style={{
-              background:
-                'linear-gradient(135deg, #2563EB 0%, #06B6D4 100%)',
-            }}
-          >
-            <Zap size={34} strokeWidth={2.5} fill="white" />
-          </div>
+          <BrandIcon size={68} className="drop-shadow-[0_8px_20px_rgba(37,99,235,0.3)]" />
           <h1 className="mt-4 text-[26px] font-extrabold tracking-tight text-[#0A0F1E]">
             {t('auth.loginTitle')}
           </h1>
