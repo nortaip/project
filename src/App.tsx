@@ -2,6 +2,7 @@ import { useEffect, lazy, Suspense } from 'react';
 import { HelmetProvider } from 'react-helmet-async';
 import {
     BrowserRouter,
+    Navigate,
     Outlet,
     Route,
     Routes,
@@ -29,6 +30,7 @@ const StoreOrderPage = lazy(() => import('./pages/store/StoreOrderPage'));
 const AdminRoutes = lazy(() => import('./admin/AdminRoutes'));
 const PaymentSuccess = lazy(() => import('./components/PaymentSuccess'));
 const About = lazy(() => named(import('./pages/About'), 'About'));
+const Download = lazy(() => import('./pages/Download'));
 const BookService = lazy(() => named(import('./pages/BookService'), 'BookService'));
 const BookingConfirmation = lazy(() => named(import('./pages/BookingConfirmation'), 'BookingConfirmation'));
 const Bookings = lazy(() => named(import('./pages/Bookings'), 'Bookings'));
@@ -262,6 +264,9 @@ export function App() {
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/Resetpassword/:email" element={<ResetPassword />} />
           <Route path="/about" element={<About />} />
+          {/* Tətbiqi yükləmə səhifəsi (QR kod bu ünvana aparır) */}
+          <Route path="/download" element={<Download />} />
+          <Route path="/yukle" element={<Navigate to="/download" replace />} />
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
           <Route path="/provider/:id" element={<ProviderProfile />} />

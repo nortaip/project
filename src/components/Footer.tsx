@@ -178,7 +178,11 @@ export const Footer = ({ className: _className = '' }: FooterProps) => {
 
             {/* App download */}
             <div className="mt-6">
-              <FooterColTitle>{t('footer.downloadApp')}</FooterColTitle>
+              <FooterColTitle>
+                <Link to="/download" className="hover:text-white transition-colors">
+                  {t('footer.downloadApp')}
+                </Link>
+              </FooterColTitle>
               <div className="flex gap-2 flex-wrap">
                 <AppStoreBadge
                   href="https://apps.apple.com/az/app/ellit-az/id6770102709"

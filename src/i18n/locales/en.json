@@ -37,7 +37,8 @@
     "providerPanel": "Provider panel",
     "notifications": "Notifications",
     "opportunities": "Opportunities",
-    "store": "Shop"
+    "store": "Shop",
+    "download": "Get the app"
   },
   "home": {
     "badge": "Azerbaijan's #1 online services marketplace",
@@ -914,6 +915,99 @@
       "rude": "Rude",
       "scopeChanged": "Changed the scope",
       "wrongAddress": "Wrong address"
+    }
+  },
+  "download": {
+    "seoTitle": "Download the Ellit app — iPhone and Android",
+    "seoDesc": "Book a craftsman with the Ellit app: compare offers, track the provider on the map and pay securely. Free on the App Store and Google Play.",
+    "badge": "Free · iPhone and Android",
+    "title": "Booking a craftsman is now one tap away",
+    "subtitle": "Place an order, get offers from providers, track your provider on the map and pay securely — all from your phone.",
+    "badgeIos": "Download on the",
+    "badgeAndroid": "Get it on",
+    "forYourPhone": "For your phone",
+    "requirements": "iPhone: iOS 15 or later · Android phones",
+    "scanTitle": "Scan with your phone",
+    "scanText": "Point your camera at the QR code to open the right store for your phone.",
+    "featuresTitle": "Why the Ellit app?",
+    "featuresSubtitle": "Everything on the website, plus notifications, the map and the convenience of your phone.",
+    "f1": {
+      "title": "A provider in minutes",
+      "body": "Pick a service and answer a few questions — your order instantly reaches suitable providers nearby."
+    },
+    "f2": {
+      "title": "Compare offers",
+      "body": "Providers propose a price and arrival time. Choose by rating and reviews."
+    },
+    "f3": {
+      "title": "Track on the map",
+      "body": "When your provider is on the way, you can see where they are on the map."
+    },
+    "f4": {
+      "title": "Secure payment",
+      "body": "Pay by card or in cash. Card payments are held safely until the job is done, then released to the provider."
+    },
+    "f5": {
+      "title": "Chat and instant alerts",
+      "body": "Message your provider and get notified about new offers and status changes right away."
+    },
+    "f6": {
+      "title": "Store",
+      "body": "Order products delivered to your address and confirm receipt with your signature."
+    },
+    "stepsTitle": "Get started in 3 steps",
+    "s1": {
+      "title": "Download and sign up",
+      "body": "With your phone number, email, Google or Apple account — in a minute."
+    },
+    "s2": {
+      "title": "Create an order",
+      "body": "Choose a service, set the address and add photos if you like."
+    },
+    "s3": {
+      "title": "Choose a provider",
+      "body": "Compare offers and pick a provider — then follow everything in the app."
+    },
+    "proBadge": "For providers",
+    "proTitle": "A craftsman? Get orders straight to your phone",
+    "proText": "Sign up with Ellit, choose your specialties and receive orders from customers nearby.",
+    "p1": "Instant alerts about new orders near you",
+    "p2": "Online or offline — you decide when to work",
+    "p3": "Earnings go to your balance; withdraw to your card any time",
+    "p4": "Ratings and reviews bring more customers",
+    "faqTitle": "Frequently asked questions",
+    "q1": "Is the app free?",
+    "a1": "Yes, downloading and using the app is free. You only pay for the service or product you order.",
+    "q2": "Which phones are supported?",
+    "a2": "iPhone (iOS 15 or later) via the App Store, and Android phones via Google Play.",
+    "q3": "Can I sign in with my website account?",
+    "a3": "Yes. The website and the app share one account — your orders, balance and messages are the same everywhere.",
+    "q4": "How do I pay?",
+    "a4": "By card (securely, via Epoint) or in cash when the provider arrives. Card payments are held until the job is done.",
+    "q5": "Is my data safe?",
+    "a5": "Yes. Data is sent over an encrypted connection and we never store your card number. More:",
+    "ctaTitle": "Keep Ellit in your pocket",
+    "ctaText": "Download, sign up and place your first order in a few minutes.",
+    "orWeb": "Or continue on the website:",
+    "orWebLink": "Book a service",
+    "mock": {
+      "hello": "Hi there! 👋",
+      "question": "What do you need today?",
+      "search": "Search services...",
+      "c1": "Plumber",
+      "c2": "Electrician",
+      "c3": "Cleaning",
+      "c4": "Furniture",
+      "c5": "Moving",
+      "c6": "Repairs",
+      "map": "Providers nearby",
+      "offers": "3 offers received",
+      "offersSub": "from 35 ₼ · in 20 min",
+      "rating": "Rauf · 4.9",
+      "newOrder": "New order",
+      "job1": "Electrical wiring",
+      "job2": "Tap replacement",
+      "job3": "Air con repair"
     }
   }
 }

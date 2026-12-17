@@ -37,7 +37,8 @@
     "providerPanel": "Provider paneli",
     "notifications": "Bildirişlər",
     "opportunities": "Fürsətlər",
-    "store": "Mağaza"
+    "store": "Mağaza",
+    "download": "Tətbiqi yüklə"
   },
   "home": {
     "badge": "Azərbaycanın #1 onlayn xidmət marketpleysi",
@@ -910,6 +911,99 @@
       "rude": "Kobud davrandı",
       "scopeChanged": "İşin həcmini dəyişdi",
       "wrongAddress": "Ünvan səhv idi"
+    }
+  },
+  "download": {
+    "seoTitle": "Ellit tətbiqini yüklə — iPhone və Android",
+    "seoDesc": "Ellit mobil tətbiqi ilə usta çağır, təklifləri müqayisə et, ustanı xəritədə izlə və təhlükəsiz ödə. App Store və Google Play-də pulsuz.",
+    "badge": "Pulsuz · iPhone və Android",
+    "title": "Usta çağırmaq indi bir toxunuş qədər asan",
+    "subtitle": "Ellit tətbiqi ilə sifariş ver, ustalardan təklif al, ustanı xəritədə izlə və təhlükəsiz ödə — hamısı telefonunda.",
+    "badgeIos": "Yüklə",
+    "badgeAndroid": "Yüklə",
+    "forYourPhone": "Sizin telefon üçün",
+    "requirements": "iPhone: iOS 15 və yuxarı · Android telefonlar",
+    "scanTitle": "Telefonla skan et",
+    "scanText": "Kameranı QR koda tutun — telefonunuza uyğun mağaza açılacaq.",
+    "featuresTitle": "Niyə Ellit tətbiqi?",
+    "featuresSubtitle": "Saytdakı hər şey, üstəlik bildirişlər, xəritə və telefonun rahatlığı.",
+    "f1": {
+      "title": "Dəqiqələr içində usta",
+      "body": "Xidməti seç, bir neçə suala cavab ver — sifarişin yaxınlıqdakı uyğun ustalara dərhal çatır."
+    },
+    "f2": {
+      "title": "Təklifləri müqayisə et",
+      "body": "Ustalar qiymət və gəliş vaxtı təklif edir. Reytinqə və rəylərə baxıb ən uyğununu seç."
+    },
+    "f3": {
+      "title": "Ustanı xəritədə izlə",
+      "body": "Usta yola çıxanda onun harada olduğunu xəritədə görürsən."
+    },
+    "f4": {
+      "title": "Təhlükəsiz ödəniş",
+      "body": "Kartla və ya nağd. Kartla ödənişdə pul iş bitənə qədər qorunur, sonra ustaya keçir."
+    },
+    "f5": {
+      "title": "Çat və anında bildirişlər",
+      "body": "Ustayla yazış, yeni təklif və status dəyişikliyindən dərhal xəbər tut."
+    },
+    "f6": {
+      "title": "Mağaza",
+      "body": "Məhsulları sifariş et, ünvanına çatdırılsın, təhvil alanda imza ilə təsdiqlə."
+    },
+    "stepsTitle": "3 addımda başla",
+    "s1": {
+      "title": "Yüklə və qeydiyyatdan keç",
+      "body": "Telefon nömrəsi, e-poçt, Google və ya Apple hesabı ilə — bir dəqiqə."
+    },
+    "s2": {
+      "title": "Sifariş yarat",
+      "body": "Xidməti seç, ünvanı göstər, istəsən şəkil əlavə et."
+    },
+    "s3": {
+      "title": "Ustanı seç",
+      "body": "Təklifləri müqayisə et və ustanı seç — qalanını tətbiqdə izləyəcəksən."
+    },
+    "proBadge": "Ustalar üçün",
+    "proTitle": "Ustasan? Sifarişlər birbaşa telefonuna gəlsin",
+    "proText": "Ellit-də qeydiyyatdan keç, ixtisaslarını seç və yaxınlıqdakı müştərilərdən sifariş al.",
+    "p1": "Yaxınlıqdakı yeni sifarişlər haqqında anında bildiriş",
+    "p2": "Onlayn və ya oflayn — nə vaxt işləyəcəyini özün seçirsən",
+    "p3": "Qazancın balansında, istədiyin vaxt kartına çıxara bilərsən",
+    "p4": "Reytinq və rəylər daha çox müştəri gətirir",
+    "faqTitle": "Tez-tez verilən suallar",
+    "q1": "Tətbiq pulsuzdur?",
+    "a1": "Bəli, tətbiqi yükləmək və istifadə etmək pulsuzdur. Yalnız sifariş etdiyin xidmət və ya məhsul üçün ödəyirsən.",
+    "q2": "Hansı telefonlarda işləyir?",
+    "a2": "iPhone-da (iOS 15 və yuxarı) App Store-dan, Android telefonlarda Google Play-dən yükləyə bilərsən.",
+    "q3": "Saytdakı hesabımla daxil ola bilərəm?",
+    "a3": "Bəli. Sayt və tətbiq eyni hesabla işləyir — sifarişlərin, balansın və mesajların hər yerdə eynidir.",
+    "q4": "Ödəniş necə edilir?",
+    "a4": "Kartla (Epoint vasitəsilə, təhlükəsiz) və ya usta gələndə nağd. Kartla ödənişdə pul iş bitənə qədər qorunur.",
+    "q5": "Məlumatlarım təhlükəsizdir?",
+    "a5": "Bəli. Məlumatlar şifrələnmiş kanalla ötürülür, kart nömrən bizdə saxlanmır. Ətraflı:",
+    "ctaTitle": "Ellit həmişə cibində olsun",
+    "ctaText": "Yüklə, qeydiyyatdan keç və ilk sifarişini bir neçə dəqiqəyə ver.",
+    "orWeb": "Və ya saytda davam et:",
+    "orWebLink": "Xidmət al",
+    "mock": {
+      "hello": "Salam! 👋",
+      "question": "Bu gün nə lazımdır?",
+      "search": "Xidmət axtar...",
+      "c1": "Santexnik",
+      "c2": "Elektrik",
+      "c3": "Təmizlik",
+      "c4": "Mebel",
+      "c5": "Daşınma",
+      "c6": "Təmir",
+      "map": "Yaxınlıqdakı ustalar",
+      "offers": "3 təklif gəldi",
+      "offersSub": "35 ₼-dan · 20 dəq-yə",
+      "rating": "Usta Rauf · 4.9",
+      "newOrder": "Yeni sifariş",
+      "job1": "Elektrik xətti çəkilişi",
+      "job2": "Kran dəyişmə",
+      "job3": "Kondisioner təmiri"
     }
   }
 }
