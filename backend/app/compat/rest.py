@@ -57,6 +57,10 @@ async def call_rpc(name: str, request: Request, db: AsyncSession = Depends(get_d
                 args = json.loads(raw) if raw.strip() else {}
             except ValueError as e:
                 raise ApiError(400, "PGRST102", "Sorğu gövdəsi düzgün JSON deyil") from e
+            if args is None:
+                # Flutter (postgrest-dart) parametrsiz rpc()-də gövdəni `null`
+                # göndərir — Supabase bunu arqumentsiz çağırış sayırdı
+                args = {}
             if not isinstance(args, dict):
                 raise ApiError(400, "PGRST102", "RPC arqumentləri JSON obyekti olmalıdır")
         if caller.user_id is not None:

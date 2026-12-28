@@ -222,6 +222,14 @@ async def main() -> None:
               and rates["commission_on_withdrawal"] == 2, str(rates))
         r = await rpc("get_commission_rates", {"x": 1}, ch)
         check("naməlum arqument → 404 PGRST202", err(r, 404, "PGRST202"), r.text)
+        # Flutter (postgrest-dart) parametrsiz rpc()-də gövdəni `null` göndərir
+        r = await c.post("/rest/v1/rpc/get_commission_rates", content=b"null",
+                         headers={**ch, "Content-Type": "application/json"})
+        check("gövdə `null` (mobil, parametrsiz) → 200, arqumentsiz kimi",
+              r.status_code == 200 and r.json() == rates, f"{r.status_code} {r.text[:200]}")
+        r = await c.post("/rest/v1/rpc/get_commission_rates", content=b"[1]",
+                         headers={**ch, "Content-Type": "application/json"})
+        check("gövdə massiv → 400 PGRST102", err(r, 400, "PGRST102"), r.text)
 
         # ══════════ 3. place_bid ══════════
         print("\n── 3. place_bid ──")
