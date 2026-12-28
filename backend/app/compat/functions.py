@@ -428,6 +428,9 @@ async def verify_payment(request: Request, db: AsyncSession) -> JSONResponse:
 # Webhook itəndə Epoint-dən soruşulub tamamlana bilən ödənişlər. Kart
 # qeydiyyatının nəticəsi (card_id) get-status-da gəlmir — usta yenidən qeyd edir.
 _VERIFIABLE_PURPOSES = ("balance_topup", "service_promotion", "store_order")
+# get-status-un "error" cavabı bu mətnlərlə gəlirsə, rədd edilən ödəniş deyil,
+# sorğunun özüdür (açar cütü uyğun deyil, hesab aktiv deyil, açar boşdur)
+_CONFIG_ERROR = re.compile(r"signature|merchant|public[ _]?key|mütləq", re.I)
 
 
 async def _check_with_epoint(db: AsyncSession, pay) -> dict:
@@ -460,6 +463,13 @@ async def _check_with_epoint(db: AsyncSession, pay) -> dict:
         return {"ok": False, "error": "EPOINT_HTTP_ERROR", "status": http_status, "epoint": ep}
 
     ep_status = str(ep.get("status") or "").lower()
+    if ep_status == "error" and _CONFIG_ERROR.search(str(ep.get("message") or "")):
+        # Açar/hesab problemi (imza uyğun deyil, merchant aktiv deyil...) — Epoint
+        # ödənişi yox, bizim sorğunu rədd edib: ödənişə toxunulmur
+        log.warning("Epoint /get-status sorğunu rədd etdi (payment %s): %s",
+                    pid, str(ep.get("message"))[:200])
+        return {"ok": False, "error": "EPOINT_CONFIG_ERROR",
+                "message": ep.get("message"), "payment_status": pay.status}
     if ep_status != "success":
         # server_error = Epoint statusu yoxlaya bilmədi: ödəniş uğursuz SAYILMIR
         # (failed olsa, sonra gələn uğurlu webhook artıq onu emal etməzdi)
@@ -569,6 +579,7 @@ async def verify_pending_payments(request: Request, db: AsyncSession) -> JSONRes
     ).all()
 
     counts = {"completed": 0, "failed": 0, "still_pending": 0, "skipped": 0, "errors": 0}
+    config_error: str | None = None
     items: list[dict] = []
     for pay in rows:
         purpose = (pay.metadata or {}).get("purpose") or "balance_topup"
@@ -592,16 +603,21 @@ async def verify_pending_payments(request: Request, db: AsyncSession) -> JSONRes
         ).scalar_one()
         result = {"completed": "completed", "failed": "failed",
                   "refunded": "failed"}.get(final, "still_pending")
-        if res.get("error") == "EPOINT_HTTP_ERROR":
+        if res.get("error") in ("EPOINT_HTTP_ERROR", "EPOINT_CONFIG_ERROR"):
             counts["errors"] += 1
             result = "error"
         else:
             counts[result] += 1
         items.append({**item, "result": result, "payment_status": final,
                       "epoint_status": res.get("epoint_status"), "error": res.get("error")})
+        if res.get("error") == "EPOINT_CONFIG_ERROR":
+            # Açar səhvdirsə qalanları da eyni cavabı alacaq — dayan və de
+            config_error = str(res.get("message") or "")
+            break
 
     log.info("verify-pending-payments (admin %s, %s gün): %s", user.id, days, counts)
-    return _json({"ok": True, "days": days, "checked": len(rows), **counts,
+    return _json({"ok": True, "days": days, "checked": len(items), **counts,
+                  "config_error": config_error,
                   "limit_reached": len(rows) == BULK_VERIFY_LIMIT, "items": items})
 
 

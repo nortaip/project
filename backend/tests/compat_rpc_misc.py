@@ -851,6 +851,15 @@ async def main() -> None:
                   r.json()["ok"] is False and (await pay_row(pid5)).status == "pending",
                   r.text)
 
+            # Açar səhvdirsə (imza / merchant) Epoint "error" qaytarır — bu ödənişin
+            # yox, bizim sorğunun rəddidir: sətir failed OLMAMALIDIR
+            for msg in ("Signature did not match", "Merchant not active"):
+                fake.next["get-status"] = (200, {"status": "error", "message": msg})
+                r = await fn("verify-payment", {"payment_id": pid5}, cust["h"])
+                check(f"Epoint '{msg}' → EPOINT_CONFIG_ERROR, sətir pending qalır",
+                      r.json().get("error") == "EPOINT_CONFIG_ERROR"
+                      and (await pay_row(pid5)).status == "pending", r.text)
+
             # Epoint /request transaction qaytarmayıbsa status order_id ilə soruşulur
             pid6 = await new_topup(7, None)
             check("transaction-sız ödəniş: external_id boş", (await pay_row(pid6)).external_id
@@ -913,6 +922,24 @@ async def main() -> None:
                   and d.get("completed") == 0, r.text[:400])
             check("təkrar toplu balansı ikinci dəfə artırmır", await balance(cust) == bA + 9)
             fake.by_key.clear()
+
+            # Açar səhvdirsə toplu yoxlama dərhal dayanır, heç nə failed olmur
+            pX = await new_topup(4, "TX-X")
+            pY = await new_topup(6, "TX-Y")
+            await exe("update payments set created_at = now() - interval '2 hours'"
+                      " where id = any(:ids)", ids=[pX, pY])
+            n_calls = len(fake.calls)
+            fake.next["get-status"] = (200, {"status": "error",
+                                             "message": "Signature did not match"})
+            r = await fn("verify-pending-payments", {"days": 1}, adm["h"])
+            j = r.json()
+            asked = [p.get("transaction") for ep, p in fake.calls[n_calls:]
+                     if ep == "get-status"]
+            check("toplu: açar səhvi → config_error, dayandı, heç nə failed olmadı",
+                  j.get("config_error") == "Signature did not match" and len(asked) == 1
+                  and j["errors"] == 1 and (await pay_row(pX)).status == "pending"
+                  and (await pay_row(pY)).status == "pending", r.text)
+            fake.next.pop("get-status", None)
 
             print("── payment-webhook: kart qeydiyyatı ──")
             card_cb = {"operation_code": "001", "status": "success", "card_id": "CARD-77",

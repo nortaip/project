@@ -80,6 +80,11 @@ function describeSingle(d: Payload): CheckResult {
       return { tone: 'wait', text: 'Epoint statusu yoxlaya bilmədi — sonra yenidən yoxlayın' };
   }
   switch (d.error) {
+    case 'EPOINT_CONFIG_ERROR':
+      return {
+        tone: 'bad',
+        text: `Epoint sorğunu rədd etdi (${String(d.message ?? '')}) — serverdəki Epoint açarlarını yoxlayın`,
+      };
     case 'AMOUNT_MISMATCH':
       return { tone: 'bad', text: 'Məbləğ Epoint-dəki ilə uyğun deyil — balansa yazılmadı' };
     case 'UNSUPPORTED_PURPOSE':

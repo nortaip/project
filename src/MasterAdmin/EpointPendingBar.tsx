@@ -51,6 +51,13 @@ export default function EpointPendingBar({
       if (Number(d.errors)) parts.push(`xəta: ${d.errors}`);
       let text = parts.join(' · ');
       if (d.limit_reached) text += ' — ilk 200 ödəniş yoxlandı, qalanları üçün yenidən basın';
+      if (d.config_error) {
+        setSummary({
+          tone: 'bad',
+          text: `Epoint sorğunu rədd etdi (${String(d.config_error)}). Yoxlama dayandırıldı, heç bir ödənişə toxunulmadı — serverdəki Epoint açarlarını (EPOINT_PUBLIC_KEY / EPOINT_PRIVATE_KEY) yoxlayın.`,
+        });
+        return;
+      }
       setSummary({ tone: Number(d.errors) ? 'bad' : 'ok', text });
     } catch (e) {
       setSummary({ tone: 'bad', text: (e as Error).message });
