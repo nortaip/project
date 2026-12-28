@@ -14,6 +14,15 @@ import {
   XCircle,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import EpointPendingBar from './EpointPendingBar';
+import {
+  TONE_CLASS,
+  canCheck,
+  checkOne,
+  isPendingEpoint,
+  purposeOf,
+  type CheckResult,
+} from './epointCheck';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 interface Payment {
@@ -105,13 +114,18 @@ export default function ReportsPage() {
   const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([]);
   const [profiles, setProfiles] = useState<Record<string, Profile>>({});
   const [tab, setTab] = useState<Tab>('payments');
+  // Epoint yoxlaması: ödəniş id → nəticə; yoxlanan sətir; yalnız gözləmədəkilər
+  const [checkResults, setCheckResults] = useState<Record<string, CheckResult>>({});
+  const [checkingId, setCheckingId] = useState<string | null>(null);
+  const [onlyPending, setOnlyPending] = useState(false);
 
   useEffect(() => {
     void load();
   }, [range]);
 
-  async function load() {
-    setLoading(true);
+  /** `silent` — cədvəli "Yüklənir..." ilə əvəz etmədən təzələ (yoxlamadan sonra). */
+  async function load(silent = false) {
+    if (!silent) setLoading(true);
     const days = RANGES.find((r) => r.key === range)?.days ?? null;
     const fromIso =
       days != null ? new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString() : null;
@@ -181,6 +195,16 @@ export default function ReportsPage() {
       setProfiles(map);
     }
     setLoading(false);
+  }
+
+  const pendingPayments = useMemo(() => payments.filter(isPendingEpoint), [payments]);
+
+  async function checkPayment(p: Payment) {
+    setCheckingId(String(p.id));
+    const r = await checkOne(p.id);
+    setCheckResults((m) => ({ ...m, [String(p.id)]: r }));
+    setCheckingId(null);
+    await load(true);
   }
 
   // ─── Aggregates ───────────────────────────────────────────────────────────
@@ -496,7 +520,35 @@ export default function ReportsPage() {
         </div>
 
         <div className="p-4 sm:p-5">
-          {tab === 'payments' && <PaymentsTable rows={payments} profiles={profiles} loading={loading} />}
+          {tab === 'payments' && (
+            <>
+              {!loading && (
+                <EpointPendingBar
+                  pending={pendingPayments}
+                  days={RANGES.find((r) => r.key === range)?.days ?? null}
+                  onlyPending={onlyPending}
+                  onToggleOnlyPending={setOnlyPending}
+                  onResults={(byId) => {
+                    setCheckResults((m) => ({ ...m, ...byId }));
+                    void load(true);
+                  }}
+                />
+              )}
+              <PaymentsTable
+                rows={
+                  onlyPending
+                    ? // yoxlanmış sətir nəticəsi ilə görünsün (tamamlansa da)
+                      payments.filter((p) => isPendingEpoint(p) || checkResults[String(p.id)])
+                    : payments
+                }
+                profiles={profiles}
+                loading={loading}
+                checkResults={checkResults}
+                checkingId={checkingId}
+                onCheck={(p) => void checkPayment(p)}
+              />
+            </>
+          )}
           {tab === 'withdrawals' && (
             <WithdrawalsTable rows={withdrawals} profiles={profiles} loading={loading} />
           )}
@@ -739,14 +791,27 @@ function paymentFailureReason(metadata: Record<string, unknown> | null): string 
 const isFailedStatus = (s: string) =>
   ['failed', 'error', 'declined', 'cancelled', 'canceled'].includes((s ?? '').toLowerCase());
 
+const PURPOSE_LABEL: Record<string, string> = {
+  service_payment: 'Sifariş ödənişi',
+  service_promotion: 'Xidmət təşviqi',
+  store_order: 'Mağaza sifarişi',
+  card_registration: 'Kart qeydiyyatı',
+};
+
 function PaymentsTable({
   rows,
   profiles,
   loading,
+  checkResults,
+  checkingId,
+  onCheck,
 }: {
   rows: Payment[];
   profiles: Record<string, Profile>;
   loading: boolean;
+  checkResults: Record<string, CheckResult>;
+  checkingId: string | null;
+  onCheck: (p: Payment) => void;
 }) {
   if (loading) return <p className="py-8 text-center text-muted">Yüklənir...</p>;
   if (rows.length === 0)
@@ -766,8 +831,10 @@ function PaymentsTable({
         <tbody>
           {rows.slice(0, 50).map((p) => {
             const u = profiles[p.user_id];
-            const purpose = (p.metadata?.purpose as string | undefined) ?? 'balance_topup';
+            const purpose = purposeOf(p);
             const reason = isFailedStatus(p.status) ? paymentFailureReason(p.metadata) : null;
+            const result = checkResults[String(p.id)];
+            const checking = checkingId === String(p.id);
             return (
               <tr key={p.id} className="border-t border-border hover:bg-surface-alt align-top">
                 <td className="py-3 px-3 text-muted whitespace-nowrap">{fmtDateTime(p.created_at)}</td>
@@ -778,14 +845,10 @@ function PaymentsTable({
                   </div>
                 </td>
                 <td className="py-3 px-3 font-extrabold text-ink whitespace-nowrap">
-                  {fmtMoney(p.amount)} {p.currency}
+                  {p.amount == null ? '—' : `${fmtMoney(p.amount)} ${p.currency}`}
                 </td>
                 <td className="py-3 px-3 text-ink-soft text-xs">
-                  {purpose === 'service_payment'
-                    ? 'Sifariş ödənişi'
-                    : purpose === 'service_promotion'
-                      ? 'Xidmət təşviqi'
-                      : 'Balans yüklənməsi'}
+                  {PURPOSE_LABEL[purpose] ?? 'Balans yüklənməsi'}
                 </td>
                 <td className="py-3 px-3">
                   <StatusPill status={p.status} />
@@ -796,6 +859,28 @@ function PaymentsTable({
                     >
                       <AlertTriangle size={12} className="mt-px shrink-0" />
                       <span>{reason}</span>
+                    </div>
+                  )}
+                  {canCheck(p) && (
+                    <button
+                      type="button"
+                      onClick={() => onCheck(p)}
+                      disabled={checkingId !== null}
+                      className="mt-1.5 block text-[11px] font-bold text-brand-700 hover:text-brand-800 underline underline-offset-2 disabled:opacity-50 disabled:no-underline"
+                    >
+                      {checking ? 'Yoxlanır…' : 'Epoint-dən yoxla'}
+                    </button>
+                  )}
+                  {!result && isPendingEpoint(p) && purpose === 'card_registration' && (
+                    <div className="mt-1 text-[11px] text-muted max-w-[240px] leading-snug">
+                      Epoint-dən yoxlanmır — usta kartı yenidən qeyd etməlidir
+                    </div>
+                  )}
+                  {result && (
+                    <div
+                      className={`mt-1 text-[11px] font-bold max-w-[240px] leading-snug ${TONE_CLASS[result.tone]}`}
+                    >
+                      {result.text}
                     </div>
                   )}
                 </td>

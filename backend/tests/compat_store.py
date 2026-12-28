@@ -311,6 +311,49 @@ async def main() -> None:
         check("kart: şirkət balansına 103 − 10 (komissiya) yazıldı → 84.40",
               bal == D("-8.60") + D("103") - D("10.00"), str(bal))
 
+        print("\n── 7b. Webhook itibsə: verify-payment mağaza sifarişini tamamlayır ──")
+        import app.compat.functions as fn_mod
+        from app.core.config import settings as cfg
+        r = await rpc(ct, "store_checkout", p_store_id=sid, p_payment_method="card",
+                      p_address="Bakı, Nəsimi 3", p_items=[{"product_id": p2, "quantity": 1}])
+        o5 = r.json()["order_id"]
+        total5 = D(r.json()["total"])
+        pid5 = await db.fetchval(
+            "insert into payments (order_id, user_id, amount, currency, status, method,"
+            " provider, external_id, description, metadata) values ('9005', $1::uuid, $2,"
+            " 'AZN', 'pending', 'card', 'epoint', 'T5', 'test', jsonb_build_object("
+            "'purpose','store_order', 'store_order_id', $3::text)) returning id",
+            cust, total5, o5)
+        asked: list[tuple[str, dict]] = []
+
+        async def fake_epoint(endpoint: str, payload: dict):
+            asked.append((endpoint, payload))
+            return 200, {"status": "success", "amount": f"{total5:.2f}"}
+
+        real_call, keys = fn_mod._epoint_call, (cfg.EPOINT_PUBLIC_KEY, cfg.EPOINT_PRIVATE_KEY)
+        fn_mod._epoint_call = fake_epoint
+        cfg.EPOINT_PUBLIC_KEY, cfg.EPOINT_PRIVATE_KEY = "i000000009", "test-private"
+        try:
+            r = await c.post("/functions/v1/verify-payment", headers=A(ct),
+                             json={"payment_id": pid5})
+        finally:
+            fn_mod._epoint_call = real_call
+            cfg.EPOINT_PUBLIC_KEY, cfg.EPOINT_PRIVATE_KEY = keys
+        row = await db.fetchrow("select status, payment_status, payment_id from store_orders"
+                                " where id=$1::uuid", o5)
+        check("verify-payment: mağaza ödənişi Epoint-dən təsdiqləndi → sifariş ödənildi",
+              r.status_code == 200 and r.json().get("ok") is True
+              and row["payment_status"] == "paid" and row["status"] == "new"
+              and row["payment_id"] == pid5, f"{r.text[:200]} {dict(row)}")
+        check("verify-payment: get-status transaction ilə soruşuldu",
+              asked == [("get-status", {"public_key": "i000000009", "transaction": "T5"})],
+              str(asked))
+        check("verify-payment: pul balansa yox, sifarişə getdi", await db.fetchval(
+            "select coalesce(balance,0) from profiles where id=$1::uuid", cust) == 0)
+        await rpc(st, "store_panel_set_status", p_order_id=o5, p_status="cancelled",
+                  p_reason="Test sifarişi")
+        await db.execute("update profiles set balance = 0 where id=$1::uuid", cust)
+
         print("\n── 8. Ləğv və geri qaytarma ──")
         r = await rpc(ct, "store_checkout", p_store_id=sid, p_payment_method="card",
                       p_address="Bakı, Yasamal 1", p_items=[{"product_id": p1, "quantity": 1}])

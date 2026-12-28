@@ -94,6 +94,8 @@ class FakeEpoint:
     def __init__(self) -> None:
         self.calls: list[tuple[str, dict]] = []
         self.next: dict[str, tuple[int, dict]] = {}
+        # Ardıcıl çağırışlar üçün: cavab payload-dakı açara görə (məs. order_id)
+        self.by_key: dict[str, dict[str, tuple[int, dict]]] = {}
         self.bad_signatures = 0
 
     def handler(self, request: httpx.Request) -> httpx.Response:
@@ -107,6 +109,11 @@ class FakeEpoint:
             return httpx.Response(400, json={"status": "error", "message": "bad signature"})
         payload = json.loads(base64.b64decode(data))
         self.calls.append((endpoint, payload))
+        keyed = self.by_key.get(endpoint, {})
+        key = str(payload.get("transaction") or payload.get("order_id") or "")
+        if key in keyed:
+            status, body = keyed[key]
+            return httpx.Response(status, json=body)
         status, body = self.next.get(endpoint, (500, {"status": "error"}))
         return httpx.Response(status, json=body)
 
@@ -766,8 +773,8 @@ async def main() -> None:
             check("tamamlanmış → {ok, status:'completed', already_completed}",
                   r.json() == {"ok": True, "status": "completed", "already_completed": True})
             r = await fn("verify-payment", {"payment_id": pid_card}, prov["h"])
-            check("transaction yoxdur → NO_TRANSACTION_ID",
-                  r.json() == {"ok": False, "error": "NO_TRANSACTION_ID",
+            check("kart qeydiyyatı verify ilə tamamlanmır → UNSUPPORTED_PURPOSE",
+                  r.json() == {"ok": False, "error": "UNSUPPORTED_PURPOSE",
                                "payment_status": "pending"}, r.text)
 
             fake.next["request"] = (200, {"status": "success", "transaction": "TX-2",
@@ -821,6 +828,91 @@ async def main() -> None:
                   r.json()["ok"] is False and r.json()["epoint_status"] == "error"
                   and (await q("select status from payments where id=:i", i=pid4)).status
                   == "failed", r.text)
+
+            async def pay_row(pid: int):
+                return await q("select status, external_id from payments where id=:i", i=pid)
+
+            async def balance(u: dict) -> Decimal:
+                return Decimal((await q("select balance from profiles where id=:u",
+                                        u=u["user_id"])).balance)
+
+            async def new_topup(amount: float, tx: str | None) -> int:
+                fake.next["request"] = (200, {
+                    "status": "success", "redirect_url": "https://epoint.az/pay/x",
+                    **({"transaction": tx} if tx else {})})
+                return (await fn("create-payment-session", {**topup, "amount": amount},
+                                 cust["h"])).json()["payment_id"]
+
+            # server_error = Epoint statusu yoxlaya bilmədi; ödəniş uğursuz SAYILMIR
+            pid5 = await new_topup(12, "TX-5")
+            fake.next["get-status"] = (200, {"status": "server_error", "message": "temp"})
+            r = await fn("verify-payment", {"payment_id": pid5}, cust["h"])
+            check("Epoint server_error → ok:false, sətir pending qalır",
+                  r.json()["ok"] is False and (await pay_row(pid5)).status == "pending",
+                  r.text)
+
+            # Epoint /request transaction qaytarmayıbsa status order_id ilə soruşulur
+            pid6 = await new_topup(7, None)
+            check("transaction-sız ödəniş: external_id boş", (await pay_row(pid6)).external_id
+                  is None)
+            b6 = await balance(cust)
+            fake.next["get-status"] = (200, {"status": "success", "amount": "7.00",
+                                             "transaction": "TX-6"})
+            r = await fn("verify-payment", {"payment_id": pid6}, cust["h"])
+            check("transaction-sız: get-status order_id ilə soruşulur",
+                  fake.last("get-status") == {"public_key": EP_PUBLIC, "order_id": str(pid6)},
+                  str(fake.last("get-status")))
+            check("transaction-sız: uğurlu → balansa 7 yazıldı, transaction saxlanıldı",
+                  r.json().get("ok") is True and await balance(cust) == b6 + 7
+                  and (await pay_row(pid6)).external_id == "TX-6", r.text)
+
+            print("── verify-pending-payments (admin, toplu bərpa) ──")
+            r = await fn("verify-pending-payments", {})
+            check("token yoxdur → 401", r.status_code == 401, r.text)
+            r = await fn("verify-pending-payments", {}, cust["h"])
+            check("admin deyil → 403 NOT_AUTHORIZED", r.status_code == 403
+                  and r.json() == {"error": "NOT_AUTHORIZED"}, r.text)
+
+            pA = await new_topup(9, "TX-A")      # ödənilib, webhook itib
+            pB = await new_topup(11, "TX-B")     # müştəri ödəməyib (Epoint: new)
+            pC = await new_topup(13, "TX-C")     # təzədir — toxunulmur (ödəniş gedə bilər)
+            fake.by_key["get-status"] = {
+                "TX-A": (200, {"status": "success", "amount": "9.00"}),
+                "TX-B": (200, {"status": "new"}),
+                "TX-C": (200, {"status": "success", "amount": "13.00"}),
+                "TX-5": (200, {"status": "error", "message": "Declined"}),
+            }
+            await exe("update payments set created_at = now() - interval '2 hours'"
+                      " where id = any(:ids)", ids=[pA, pid5, pid_card])
+            await exe("update payments set created_at = now() - interval '3 days'"
+                      " where id = :i", i=pB)
+            bA = await balance(cust)
+            r = await fn("verify-pending-payments", {"days": 1}, adm["h"])
+            d = r.json()
+            ids = {it["id"] for it in d.get("items", [])}
+            check("toplu: yalnız 30 dəqiqədən köhnə və son 1 gün (pA, pid5, kart)",
+                  r.status_code == 200 and ids == {pA, pid5, pid_card}, r.text[:400])
+            check("toplu: 1 tamamlandı, 1 uğursuz, 1 ötürüldü (kart), 0 gözləmədə",
+                  (d.get("completed"), d.get("failed"), d.get("skipped"),
+                   d.get("still_pending")) == (1, 1, 1, 0), r.text[:400])
+            check("toplu: ödənilmiş 9 ₼ balansa yazıldı",
+                  await balance(cust) == bA + 9 and (await pay_row(pA)).status == "completed")
+            check("toplu: Epoint error → failed", (await pay_row(pid5)).status == "failed")
+            check("toplu: təzə ödənişə toxunulmadı",
+                  (await pay_row(pC)).status == "pending"
+                  and not any(p.get("transaction") == "TX-C"
+                              for ep, p in fake.calls if ep == "get-status"))
+            check("toplu: kart qeydiyyatı pending qalır",
+                  (await pay_row(pid_card)).status == "pending")
+
+            r = await fn("verify-pending-payments", {}, adm["h"])
+            d = r.json()
+            ids = {it["id"] for it in d.get("items", [])}
+            check("təkrar (90 gün): pB gözləmədə, kart ötürülür, pA ikinci dəfə yoxdur",
+                  ids == {pB, pid_card} and d.get("still_pending") == 1
+                  and d.get("completed") == 0, r.text[:400])
+            check("təkrar toplu balansı ikinci dəfə artırmır", await balance(cust) == bA + 9)
+            fake.by_key.clear()
 
             print("── payment-webhook: kart qeydiyyatı ──")
             card_cb = {"operation_code": "001", "status": "success", "card_id": "CARD-77",

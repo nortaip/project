@@ -9,6 +9,7 @@ saxlayır, iş məntiqi isə mövcud Python kodunun üzərindədir:
     create-payment-session   Epoint ödəniş sessiyası (balans / xidmət promosu /
                              payout kartı qeydiyyatı)        → payments + epoint
     verify-payment           webhook gəlməyibsə statusu Epoint-dən soruşur
+    verify-pending-payments  admin: gözləmədə qalan ödənişləri toplu yoxlayır
     payment-webhook          Epoint callback-i (köhnə ünvanla eyni yol)
     process-withdrawal       admin çıxarışı emal edir         → withdrawals
     delete-account           istifadəçi öz hesabını silir
@@ -421,35 +422,48 @@ async def verify_payment(request: Request, db: AsyncSession) -> JSONResponse:
     if pay.user_id != user.id and not (_is_admin(user) or user.role == "support"):
         raise _Fail(403, "NOT_AUTHORIZED")
 
+    return _json(await _check_with_epoint(db, pay))
+
+
+# Webhook itəndə Epoint-dən soruşulub tamamlana bilən ödənişlər. Kart
+# qeydiyyatının nəticəsi (card_id) get-status-da gəlmir — usta yenidən qeyd edir.
+_VERIFIABLE_PURPOSES = ("balance_topup", "service_promotion", "store_order")
+
+
+async def _check_with_epoint(db: AsyncSession, pay) -> dict:
+    """Gözləmədəki ödənişin statusunu Epoint-dən soruşur; uğurludursa webhook-la
+    eyni (idempotent) emalı aparır. `pay`: id, user_id, amount, status,
+    order_id, external_id, metadata. Cavab verify-payment-in JSON-udur."""
     if pay.status == "completed":
-        return _json({"ok": True, "status": "completed", "already_completed": True})
-    if not pay.external_id:
-        return _json({"ok": False, "error": "NO_TRANSACTION_ID",
-                      "payment_status": pay.status})
-    meta = pay.metadata or {}
-    purpose = meta.get("purpose") or "balance_topup"
+        return {"ok": True, "status": "completed", "already_completed": True}
     if pay.status != "pending":
-        return _json({"ok": False, "error": "NOT_PENDING", "payment_status": pay.status})
-    if purpose not in ("balance_topup", "service_promotion"):
-        # service_payment / card_registration burada tamamlanmır (balansa yazılmasın)
-        return _json({"ok": False, "error": "UNSUPPORTED_PURPOSE",
-                      "payment_status": pay.status})
+        return {"ok": False, "error": "NOT_PENDING", "payment_status": pay.status}
+    purpose = (pay.metadata or {}).get("purpose") or "balance_topup"
+    if purpose not in _VERIFIABLE_PURPOSES:
+        return {"ok": False, "error": "UNSUPPORTED_PURPOSE", "payment_status": pay.status}
     if not _epoint_configured():
         raise _Fail(500, "Server misconfigured")
+    pid = pay.id
+    # Köçürülmüş köhnə sətirlərdə order_id boş ola bilər — Epoint-ə id getmişdi
+    order_id = pay.order_id or str(pid)
 
+    # Epoint /request transaction qaytarmayıbsa status order_id ilə soruşulur
+    lookup = ({"transaction": str(pay.external_id)} if pay.external_id
+              else {"order_id": order_id})
     try:
-        http_status, ep = await _epoint_call("get-status", {
-            "public_key": settings.EPOINT_PUBLIC_KEY, "transaction": str(pay.external_id)})
+        http_status, ep = await _epoint_call(
+            "get-status", {"public_key": settings.EPOINT_PUBLIC_KEY, **lookup})
     except Exception as e:  # noqa: BLE001
         log.warning("Epoint /get-status xətası: %s", e)
-        return _json({"ok": False, "error": "EPOINT_HTTP_ERROR", "status": 0, "epoint": {}})
+        return {"ok": False, "error": "EPOINT_HTTP_ERROR", "status": 0, "epoint": {}}
     if not 200 <= http_status < 300:
-        return _json({"ok": False, "error": "EPOINT_HTTP_ERROR",
-                      "status": http_status, "epoint": ep})
+        return {"ok": False, "error": "EPOINT_HTTP_ERROR", "status": http_status, "epoint": ep}
 
     ep_status = str(ep.get("status") or "").lower()
     if ep_status != "success":
-        if ep_status in ("error", "returned", "server_error"):
+        # server_error = Epoint statusu yoxlaya bilmədi: ödəniş uğursuz SAYILMIR
+        # (failed olsa, sonra gələn uğurlu webhook artıq onu emal etməzdi)
+        if ep_status in ("error", "returned"):
             await db.execute(
                 text(
                     "update payments set status = :s,"
@@ -460,8 +474,8 @@ async def verify_payment(request: Request, db: AsyncSession) -> JSONResponse:
                  "m": json.dumps({"epoint_status_check": ep}, default=str), "id": pid},
             )
             await db.commit()
-        return _json({"ok": False, "epoint_status": ep_status,
-                      "message": ep.get("message"), "payment_status": pay.status})
+        return {"ok": False, "epoint_status": ep_status,
+                "message": ep.get("message"), "payment_status": pay.status}
 
     # Məbləğ uyğunluğu (əlavə müdafiə) — Epoint başqa məbləğ deyirsə kredit YOXDUR
     if ep.get("amount") is not None:
@@ -482,19 +496,17 @@ async def verify_payment(request: Request, db: AsyncSession) -> JSONResponse:
                  "id": pid},
             )
             await db.commit()
-            return _json({"ok": False, "error": "AMOUNT_MISMATCH"})
+            return {"ok": False, "error": "AMOUNT_MISMATCH"}
 
-    # Köçürülmüş köhnə sətirlərdə order_id boş ola bilər — emal ona görə tapır
-    order_id = pay.order_id
-    if not order_id:
-        order_id = str(pid)
+    if not pay.order_id:
         await db.execute(
             text("update payments set order_id = :o where id = :id and order_id is null"),
             {"o": order_id, "id": pid},
         )
-    # Webhook ilə eyni (idempotent) emal: balans krediti / promo tətbiqi
+    # Webhook ilə eyni (idempotent) emal: balans krediti / promo / mağaza sifarişi
     await payments_api.settle_payment(
-        db, order_id=order_id, status="success", transaction=pay.external_id)
+        db, order_id=order_id, status="success",
+        transaction=pay.external_id or ep.get("transaction"))
     row = (
         await db.execute(
             text("select p.status, pr.balance from payments p"
@@ -503,7 +515,7 @@ async def verify_payment(request: Request, db: AsyncSession) -> JSONResponse:
         )
     ).first()
     if row.status != "completed":
-        return _json({"ok": False, "error": "RPC_FAILED", "payment_status": row.status})
+        return {"ok": False, "error": "RPC_FAILED", "payment_status": row.status}
     await db.execute(
         text(
             "update payments set"
@@ -514,8 +526,83 @@ async def verify_payment(request: Request, db: AsyncSession) -> JSONResponse:
                           "epoint_status_check": ep}, default=str), "id": pid},
     )
     await db.commit()
-    return _json({"ok": True, "status": "completed", "credited_amount": pay.amount,
-                  "new_balance": row.balance, "purpose": purpose})
+    return {"ok": True, "status": "completed", "credited_amount": pay.amount,
+            "new_balance": row.balance, "purpose": purpose}
+
+
+# ── verify-pending-payments (admin: itmiş webhook-ların toplu bərpası) ──
+BULK_VERIFY_LIMIT = 200
+BULK_VERIFY_MIN_AGE_MINUTES = 30   # təzə ödəniş hələ gedə bilər — toxunulmur
+
+
+@router.post("/verify-pending-payments")
+@_function
+async def verify_pending_payments(request: Request, db: AsyncSession) -> JSONResponse:
+    """Admin. Gövdə: {days?: 1..365 = 90}. Son `days` gündə yaranmış, 30
+    dəqiqədən köhnə, gözləmədəki Epoint ödənişlərini bir-bir Epoint-dən soruşur
+    (verify-payment ilə eyni emal). Ödənilibsə tamamlanır, rədd edilibsə
+    uğursuz olur, qalanları gözləmədə qalır. Cavab: saylar + hər ödənişin nəticəsi."""
+    user = await _user(request, db)
+    if not _is_admin(user):
+        raise _Fail(403, "NOT_AUTHORIZED")
+    body = await _body(request, required=False)
+    try:
+        days = int(body.get("days", 90))
+    except (TypeError, ValueError) as e:
+        raise _Fail(400, "Invalid days") from e
+    days = max(1, min(days, 365))
+    if not _epoint_configured():
+        raise _Fail(500, "Server misconfigured")
+
+    rows = (
+        await db.execute(
+            text(
+                "select id, user_id, amount, status, order_id, external_id, metadata"
+                "  from payments"
+                " where status = 'pending' and coalesce(provider, 'epoint') = 'epoint'"
+                "   and created_at >= now() - make_interval(days => :d)"
+                "   and created_at <= now() - make_interval(mins => :m)"
+                " order by created_at limit :lim"
+            ),
+            {"d": days, "m": BULK_VERIFY_MIN_AGE_MINUTES, "lim": BULK_VERIFY_LIMIT},
+        )
+    ).all()
+
+    counts = {"completed": 0, "failed": 0, "still_pending": 0, "skipped": 0, "errors": 0}
+    items: list[dict] = []
+    for pay in rows:
+        purpose = (pay.metadata or {}).get("purpose") or "balance_topup"
+        item = {"id": pay.id, "user_id": pay.user_id, "amount": pay.amount,
+                "purpose": purpose}
+        if purpose not in _VERIFIABLE_PURPOSES:
+            counts["skipped"] += 1
+            items.append({**item, "result": "skipped"})
+            continue
+        try:
+            res = await _check_with_epoint(db, pay)
+        except Exception:  # noqa: BLE001 — bir ödənişin xətası qalanlarını dayandırmır
+            await db.rollback()
+            log.exception("verify-pending-payments: ödəniş %s yoxlanmadı", pay.id)
+            counts["errors"] += 1
+            items.append({**item, "result": "error"})
+            continue
+        final = (
+            await db.execute(text("select status from payments where id = :id"),
+                             {"id": pay.id})
+        ).scalar_one()
+        result = {"completed": "completed", "failed": "failed",
+                  "refunded": "failed"}.get(final, "still_pending")
+        if res.get("error") == "EPOINT_HTTP_ERROR":
+            counts["errors"] += 1
+            result = "error"
+        else:
+            counts[result] += 1
+        items.append({**item, "result": result, "payment_status": final,
+                      "epoint_status": res.get("epoint_status"), "error": res.get("error")})
+
+    log.info("verify-pending-payments (admin %s, %s gün): %s", user.id, days, counts)
+    return _json({"ok": True, "days": days, "checked": len(rows), **counts,
+                  "limit_reached": len(rows) == BULK_VERIFY_LIMIT, "items": items})
 
 
 # ── payment-webhook (Epoint callback — köhnə ünvanla eyni yol) ─────
