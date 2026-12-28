@@ -13,15 +13,11 @@ import {
 export default function EpointPendingBar({
   pending,
   days,
-  onlyPending,
-  onToggleOnlyPending,
   onResults,
 }: {
   pending: CheckablePayment[];
   /** Hesabat dövrü (gün); "Hamısı" üçün null → server maksimumu (365). */
   days: number | null;
-  onlyPending: boolean;
-  onToggleOnlyPending: (v: boolean) => void;
   onResults: (byId: Record<string, CheckResult>) => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -83,15 +79,6 @@ export default function EpointPendingBar({
           </div>
         </div>
         <div className="flex items-center gap-3 shrink-0">
-          <label className="inline-flex items-center gap-1.5 text-xs font-bold text-ink-soft cursor-pointer select-none">
-            <input
-              type="checkbox"
-              className="accent-amber-600"
-              checked={onlyPending}
-              onChange={(e) => onToggleOnlyPending(e.target.checked)}
-            />
-            Yalnız gözləmədə olanlar
-          </label>
           <button
             type="button"
             onClick={() => void runAll()}

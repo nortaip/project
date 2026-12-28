@@ -117,7 +117,7 @@ export default function ReportsPage() {
   // Epoint yoxlaması: ödəniş id → nəticə; yoxlanan sətir; yalnız gözləmədəkilər
   const [checkResults, setCheckResults] = useState<Record<string, CheckResult>>({});
   const [checkingId, setCheckingId] = useState<string | null>(null);
-  const [onlyPending, setOnlyPending] = useState(false);
+  const [showUnconfirmed, setShowUnconfirmed] = useState(false);
 
   useEffect(() => {
     void load();
@@ -197,6 +197,16 @@ export default function ReportsPage() {
     setLoading(false);
   }
 
+  // Hesabata yalnız Epoint-in təsdiqlədiyi ödənişlər düşür (geri qaytarılan da
+  // təsdiqlənmişdi). Gözləmədə / uğursuz cəhdlər ayrıca, heç bir cəmə girmir.
+  const confirmedPayments = useMemo(
+    () => payments.filter((p) => isConfirmedStatus(p.status)),
+    [payments],
+  );
+  const unconfirmedPayments = useMemo(
+    () => payments.filter((p) => !isConfirmedStatus(p.status)),
+    [payments],
+  );
   const pendingPayments = useMemo(() => payments.filter(isPendingEpoint), [payments]);
 
   async function checkPayment(p: Payment) {
@@ -358,7 +368,7 @@ export default function ReportsPage() {
   function exportCsv() {
     const rows: string[] = [];
     rows.push(['ID', 'Tarix', 'İstifadəçi', 'Tip', 'Məbləğ ₼', 'Status', 'Açıqlama'].join(','));
-    for (const p of payments) {
+    for (const p of confirmedPayments) {
       const u = profiles[p.user_id];
       rows.push(
         [
@@ -366,14 +376,9 @@ export default function ReportsPage() {
           fmtDateTime(p.created_at),
           (u?.name ?? p.user_id).replace(/,/g, ' '),
           'payment',
-          p.amount.toString(),
+          String(p.amount ?? 0),
           p.status,
-          (
-            (p.description ?? '') +
-            (isFailedStatus(p.status) && paymentFailureReason(p.metadata)
-              ? ` — Səbəb: ${paymentFailureReason(p.metadata)}`
-              : '')
-          ).replace(/[\n,]/g, ' '),
+          (p.description ?? '').replace(/[\n,]/g, ' '),
         ].join(','),
       );
     }
@@ -506,7 +511,7 @@ export default function ReportsPage() {
       <div className="bg-white border border-border rounded-2xl overflow-hidden">
         <div className="border-b border-border flex overflow-x-auto">
           <TabBtn active={tab === 'payments'} onClick={() => setTab('payments')} icon={<CreditCard size={14} />}>
-            Ödənişlər ({payments.length})
+            Ödənişlər ({confirmedPayments.length})
           </TabBtn>
           <TabBtn active={tab === 'withdrawals'} onClick={() => setTab('withdrawals')} icon={<Wallet size={14} />}>
             Çıxarışlar ({withdrawals.length})
@@ -522,31 +527,61 @@ export default function ReportsPage() {
         <div className="p-4 sm:p-5">
           {tab === 'payments' && (
             <>
-              {!loading && (
-                <EpointPendingBar
-                  pending={pendingPayments}
-                  days={RANGES.find((r) => r.key === range)?.days ?? null}
-                  onlyPending={onlyPending}
-                  onToggleOnlyPending={setOnlyPending}
-                  onResults={(byId) => {
-                    setCheckResults((m) => ({ ...m, ...byId }));
-                    void load(true);
-                  }}
-                />
-              )}
+              <p className="mb-3 text-xs text-muted">
+                Yalnız Epoint-in təsdiqlədiyi ödənişlər. Təsdiq gəlməyən cəhdlər heç bir
+                cəmə düşmür.
+              </p>
               <PaymentsTable
-                rows={
-                  onlyPending
-                    ? // yoxlanmış sətir nəticəsi ilə görünsün (tamamlansa da)
-                      payments.filter((p) => isPendingEpoint(p) || checkResults[String(p.id)])
-                    : payments
-                }
+                rows={confirmedPayments}
                 profiles={profiles}
                 loading={loading}
                 checkResults={checkResults}
                 checkingId={checkingId}
                 onCheck={(p) => void checkPayment(p)}
+                emptyText="Bu dövrdə Epoint-in təsdiqlədiyi ödəniş yoxdur"
               />
+              {!loading && unconfirmedPayments.length > 0 && (
+                <div className="mt-6 border-t border-border pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setShowUnconfirmed((v) => !v)}
+                    aria-expanded={showUnconfirmed}
+                    className="flex w-full items-center justify-between gap-3 text-left"
+                  >
+                    <span>
+                      <span className="font-extrabold text-ink">
+                        Təsdiqlənməmiş cəhdlər ({unconfirmedPayments.length})
+                      </span>
+                      <span className="block text-xs text-muted">
+                        Gözləmədə və uğursuz olanlar — hesabata daxil deyil
+                      </span>
+                    </span>
+                    <span className="text-xs font-bold text-brand-700">
+                      {showUnconfirmed ? 'Gizlət' : 'Göstər'}
+                    </span>
+                  </button>
+                  {showUnconfirmed && (
+                    <div className="mt-4">
+                      <EpointPendingBar
+                        pending={pendingPayments}
+                        days={RANGES.find((r) => r.key === range)?.days ?? null}
+                        onResults={(byId) => {
+                          setCheckResults((m) => ({ ...m, ...byId }));
+                          void load(true);
+                        }}
+                      />
+                      <PaymentsTable
+                        rows={unconfirmedPayments}
+                        profiles={profiles}
+                        loading={false}
+                        checkResults={checkResults}
+                        checkingId={checkingId}
+                        onCheck={(p) => void checkPayment(p)}
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
             </>
           )}
           {tab === 'withdrawals' && (
@@ -788,6 +823,8 @@ function paymentFailureReason(metadata: Record<string, unknown> | null): string 
   return null;
 }
 
+const isConfirmedStatus = (s: string) => s === 'completed' || s === 'refunded';
+
 const isFailedStatus = (s: string) =>
   ['failed', 'error', 'declined', 'cancelled', 'canceled'].includes((s ?? '').toLowerCase());
 
@@ -805,6 +842,7 @@ function PaymentsTable({
   checkResults,
   checkingId,
   onCheck,
+  emptyText = 'Bu dövrdə ödəniş yoxdur',
 }: {
   rows: Payment[];
   profiles: Record<string, Profile>;
@@ -812,10 +850,11 @@ function PaymentsTable({
   checkResults: Record<string, CheckResult>;
   checkingId: string | null;
   onCheck: (p: Payment) => void;
+  emptyText?: string;
 }) {
   if (loading) return <p className="py-8 text-center text-muted">Yüklənir...</p>;
   if (rows.length === 0)
-    return <p className="py-8 text-center text-muted">Bu dövrdə ödəniş yoxdur</p>;
+    return <p className="py-8 text-center text-muted">{emptyText}</p>;
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
