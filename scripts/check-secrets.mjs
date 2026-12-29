@@ -46,7 +46,46 @@ const RULES = [
     name: 'parollu verilənlər bazası ünvanı',
     re: /\bpostgres(ql)?(\+asyncpg)?:\/\/[^:@/\s'"]+:(?!\$\{|<|\*)[^@/\s'"]{6,}@/i,
   },
+  {
+    // kodda: SOFT10_API_KEY = 'abc...'  /  { BOT_TOKEN: "abc..." }  /  api_key = "..."
+    // (dəyərdə rəqəm və hərf olmalıdır — 'ellit_access_token' kimi ad/açar sözləri tutulmur)
+    name: 'kodda yazılmış API açarı / token (… _API_KEY / _TOKEN = "...")',
+    re: /(\b[A-Z0-9_]*(API_KEY|_TOKEN)[A-Z0-9_]*|\bapi_?key)\s*[:=]\s*['"`](?!your_|change_?me|CHANGE_?ME|xxx|test|fake|dummy)(?=[^'"`\s]*\d)(?=[^'"`\s]*[A-Za-z])[A-Za-z0-9+/=_.\-]{16,}['"`]/,
+  },
+  {
+    // .env üslubu: SOFT10_API_KEY=abc...  /  TELEGRAM_BOT_TOKEN=123:abc...
+    name: 'API açarı / token dəyişəni dəyəri ilə (*_API_KEY=..., *_TOKEN=...)',
+    re: /^\s*(export\s+)?[A-Z0-9_]*(API_KEY|_TOKEN)[A-Z0-9_]*\s*=\s*['"]?(?!\$|<|your_|change_?me|CHANGE_?ME|xxx|https?:)(?=\S*\d)(?=\S*[A-Za-z])[A-Za-z0-9+/=_.:\-]{16,}/,
+  },
 ];
+
+// JWT kimi görünən dəyər (eyJ….eyJ….imza). Supabase anon açarı brauzer üçündür
+// (açıq olması normaldır) — yalnız payload-da role=anon yazılıbsa və ya sətirdə
+// açıq-aşkar ANON_KEY adı varsa buraxılır; service_role və s. həmişə tutulur.
+const JWT_RE = /eyJ[A-Za-z0-9_-]{10,}\.(eyJ[A-Za-z0-9_-]{10,})\.[A-Za-z0-9_-]{10,}/g;
+const ANON_LABEL_RE = /anon_?key/i;
+
+function jwtRole(payloadB64) {
+  try {
+    const json = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+    return json && typeof json === 'object' ? (json.role ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+
+function jwtHit(line) {
+  for (const m of line.matchAll(JWT_RE)) {
+    const role = jwtRole(m[1]);
+    if (role === 'anon') continue;
+    if (role == null && ANON_LABEL_RE.test(line)) continue;
+    return true;
+  }
+  return false;
+}
+
+// Açar faylları (Apple .p8, sertifikat .p12/.pem, Android .jks/.keystore)
+const KEY_FILE_RE = /\.(p8|p12|pfx|pem|key|jks|keystore)$/i;
 
 // Bu fayllarda qaydaların özü və ya saxta test dəyərləri var
 const ALLOW = new Set(['scripts/check-secrets.mjs']);
@@ -59,8 +98,12 @@ function scanText(file, text) {
   const lines = text.split('\n');
   lines.forEach((line, i) => {
     for (const r of RULES) {
-      if (r.re.test(line)) found.push(`${file}:${i + 1}  ${r.name}`);
+      if (r.re.test(line)) {
+        found.push(`${file}:${i + 1}  ${r.name}`);
+        return; // sətir başına bir qeyd kifayətdir
+      }
     }
+    if (line.includes('eyJ') && jwtHit(line)) found.push(`${file}:${i + 1}  JWT token (anon açarı deyil)`);
   });
   // Build vaxtı açar mühitdədirsə, onun dəyərinin özü faylda olmamalıdır
   for (const key of ['EPOINT_PRIVATE_KEY', 'JWT_SECRET', 'POSTGRES_PASSWORD']) {
@@ -85,6 +128,10 @@ function walk(path) {
   }
   const rel = relative(ROOT, path).split('\\').join('/');
   if (ALLOW.has(rel) || ALLOW_RE.some((re) => re.test(rel))) return;
+  if (KEY_FILE_RE.test(rel)) {
+    found.push(`${rel}  açar faylı sayt fayllarının içindədir`);
+    return;
+  }
   if (!TEXT_EXT.test(path) && !/(^|\/)\.env(\.|$)/.test(rel)) return;
   if (st.size > 5 * 1024 * 1024) return;
   scanText(rel, readFileSync(path, 'utf8'));
@@ -109,9 +156,10 @@ if (staged || tracked) {
     .split('\n')
     .filter(Boolean);
   for (const n of names) {
-    if (/(^|\/)\.env(\.(?!example$)[^/]*)?$/.test(n) || /\.(p8|p12|pem|key|jks|keystore)$/i.test(n)
+    // --staged və --tracked hər ikisi: .env, açar faylları, deploy/secrets/
+    if (/(^|\/)\.env(\.(?!example$)[^/]*)?$/.test(n) || KEY_FILE_RE.test(n)
       || /(^|\/)deploy\/secrets\/(?!\.gitkeep$)/.test(n) || /(^|\/)supabase\/\.temp\//.test(n)) {
-      found.push(`${n}  sirr faylı commit-ə əlavə olunur`);
+      found.push(`${n}  sirr faylı ${staged ? 'commit-ə əlavə olunur' : 'git-dədir'}`);
       continue;
     }
     if (ALLOW.has(n) || ALLOW_RE.some((re) => re.test(n)) || !TEXT_EXT.test(n)) continue;

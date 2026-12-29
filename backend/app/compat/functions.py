@@ -21,6 +21,7 @@ saxlayır, iş məntiqi isə mövcud Python kodunun üzərindədir:
 """
 from __future__ import annotations
 
+import datetime as dt
 import json
 import logging
 import re
@@ -810,7 +811,7 @@ async def process_withdrawal(request: Request, db: AsyncSession) -> JSONResponse
     # Sətir kilidlənir: eyni çıxarış üçün paralel iki payout mümkün olmasın
     wd = (
         await db.execute(
-            text("select id, provider_id, net_amount, status from withdrawals"
+            text("select id, provider_id, net_amount, status, external_id from withdrawals"
                  " where id = :id for update"),
             {"id": wd_id},
         )
@@ -853,6 +854,36 @@ async def process_withdrawal(request: Request, db: AsyncSession) -> JSONResponse
             " provayderdən kartını qeydiyyatdan keçirməsini xahiş edin.",
             requires_card_registration=True,
         )
+    # Payout cəhdi əvvəlcədən qeyd olunur (ayrıca commit). Epoint-in cavabı
+    # bilinməsə (əlaqə kəsildi, 5xx) pul getmiş ola bilər — onda nişan qalır və
+    # təkrar "payout" ikinci ödəniş göndərmir; admin Epoint-də yoxlayıb manual
+    # və ya reject edir.
+    if str(wd.external_id or "").startswith(PAYOUT_ATTEMPT_MARK):
+        raise _Fail(409, "PAYOUT_ALREADY_ATTEMPTED",
+                    message="Bu çıxarış üçün Epoint payout artıq göndərilib, nəticəsi"
+                            " bilinmir. Epoint kabinetində yoxlayın, sonra 'manual' və ya"
+                            " 'reject' seçin.")
+    claimed = (
+        await db.execute(
+            text("update withdrawals set external_id = :m where id = :id"
+                 " and status = 'pending' and external_id is null returning id"),
+            {"m": f"{PAYOUT_ATTEMPT_MARK}{dt.datetime.now(dt.timezone.utc).isoformat()}",
+             "id": wd_id},
+        )
+    ).first()
+    await db.commit()
+    if claimed is None:
+        raise _Fail(409, "PAYOUT_ALREADY_ATTEMPTED")
+
+    async def release_claim() -> None:
+        # Epoint açıq şəkildə rədd etdi — pul getməyib, yenidən cəhd etmək olar
+        await db.execute(
+            text("update withdrawals set external_id = null where id = :id"
+                 " and status = 'pending' and external_id like :m"),
+            {"id": wd_id, "m": f"{PAYOUT_ATTEMPT_MARK}%"},
+        )
+        await db.commit()
+
     try:
         status, resp = await _epoint_call("execute-pay", {
             "public_key": settings.EPOINT_PUBLIC_KEY,
@@ -864,9 +895,13 @@ async def process_withdrawal(request: Request, db: AsyncSession) -> JSONResponse
             "description": f"Withdrawal {str(wd.id)[:8]}",
         })
     except Exception as e:  # noqa: BLE001
-        log.warning("Epoint /execute-pay xətası: %s", e)
-        raise _Fail(502, "Epoint payout failed", epoint={"message": str(e)[:300]}) from e
+        log.warning("Epoint /execute-pay xətası (withdrawal %s, nəticə bilinmir): %s", wd_id, e)
+        raise _Fail(502, "PAYOUT_RESULT_UNKNOWN", epoint={"message": str(e)[:300]}) from e
+    if status >= 500:
+        log.warning("Epoint /execute-pay HTTP %s (withdrawal %s, nəticə bilinmir)", status, wd_id)
+        raise _Fail(502, "PAYOUT_RESULT_UNKNOWN", epoint=resp)
     if not 200 <= status < 300 or resp.get("status") != "success":
+        await release_claim()
         raise _Fail(502, "Epoint payout failed", epoint=resp)
 
     external_id = str(resp.get("transaction") or resp.get("transaction_id") or "")
@@ -879,6 +914,9 @@ async def process_withdrawal(request: Request, db: AsyncSession) -> JSONResponse
                     external_id=external_id) from e
     return _json({"ok": True, "status": "processed", "mode": "epoint",
                   "external_id": external_id})
+
+
+PAYOUT_ATTEMPT_MARK = "payout-attempt:"
 
 
 # ── delete-account ────────────────────────────────────────────────
@@ -997,6 +1035,13 @@ async def admin_change_password(request: Request, db: AsyncSession) -> JSONRespo
     ).scalar_one_or_none()
     if target is None:
         raise _Fail(400, "User not found")
+    # Adi admin daha yüksək hesabın (master/superadmin) parolunu dəyişə bilməz —
+    # əks halda bir admin hesabının ələ keçməsi bütün paneli verirdi
+    target_roles = {str(target.role or "").lower(), str((await db.execute(
+        text("select lower(coalesce(role,'')) from profiles where id = :id"),
+        {"id": target_id})).scalar() or "")}
+    if target_roles & {"master", "superadmin"} and str(admin.role or "").lower() != "superadmin":
+        raise _Fail(403, "master/superadmin parolunu yalnız superadmin dəyişə bilər")
 
     await db.execute(
         text(

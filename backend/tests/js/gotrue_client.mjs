@@ -91,11 +91,15 @@ r = await sb.auth.updateUser({ data: { name: 'Yeni Ad', role: 'customer' } });
 check('updateUser({data})', r.error === null && r.data.user.user_metadata.name === 'Yeni Ad'
   && r.data.user.user_metadata.phone === phone, J(r));
 check('onAuthStateChange: USER_UPDATED', events.some(([e]) => e === 'USER_UPDATED'), J(events));
-r = await sb.auth.updateUser({ password: 'parol123' });
+r = await sb.auth.updateUser({ password: 'YeniParol99' });
+check('cari parolsuz / OTP-siz parol dəyişmə → reauthentication_needed',
+  r.error?.status === 400 && r.error.code === 'reauthentication_needed', J(r.error));
+// auth-js atributları olduğu kimi gövdəyə yazır → current_password serverə çatır
+r = await sb.auth.updateUser({ password: 'parol123', current_password: 'parol123' });
 check('eyni parol → "same" mətnli xəta (change_password_screen.dart)',
   r.error?.status === 422 && r.error.message.includes('same') && r.error.code === 'same_password', J(r.error));
-r = await sb.auth.updateUser({ password: 'YeniParol99' });
-check('updateUser({password})', r.error === null && r.data.user.id === uid, J(r));
+r = await sb.auth.updateUser({ password: 'YeniParol99', current_password: 'parol123' });
+check('updateUser({password, current_password})', r.error === null && r.data.user.id === uid, J(r));
 r = await mk().auth.signInWithPassword({ email, password: 'YeniParol99' });
 check('yeni parolla giriş', r.error === null && !!r.data.session, J(r.error));
 

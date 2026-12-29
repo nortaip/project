@@ -296,7 +296,11 @@ async def main() -> None:
         r = await c.put(f"{A}/user", headers=bearer(s1["access_token"]),
                         json={"email": "yeni@test.az"})
         check("e-poçt dəyişikliyi rədd (təsdiqsiz)", err_ok(r, 422, "email_change_not_supported"))
-        r = await c.put(f"{A}/user", headers=bearer(s1["access_token"]), json={"password": "parol123"})
+        r = await c.put(f"{A}/user", headers=bearer(s1["access_token"]), json={"password": "YeniParol9"})
+        check("cari parolsuz / OTP-siz parol dəyişmə → 400 reauthentication_needed",
+              err_ok(r, 400, "reauthentication_needed"), r.text)
+        r = await c.put(f"{A}/user", headers=bearer(s1["access_token"]),
+                        json={"password": "parol123", "current_password": "parol123"})
         check("eyni parol → 422 same_password ('same' mətndə)",
               err_ok(r, 422, "same_password", "different from the old")
               and "same" in r.json()["msg"], r.text)
@@ -306,8 +310,8 @@ async def main() -> None:
         r = await pw_login({"email": "aysel@test.az"}, "parol123")
         other = r.json()  # ikinci cihaz
         r = await c.put(f"{A}/user", headers=bearer(s1["access_token"]),
-                        json={"password": "YeniParol9"})
-        check("updateUser({password})", r.status_code == 200, r.text[:200])
+                        json={"password": "YeniParol9", "current_password": "parol123"})
+        check("updateUser({password, current_password})", r.status_code == 200, r.text[:200])
         check("köhnə parol artıq işləmir",
               err_ok(await pw_login({"email": "aysel@test.az"}, "parol123"), 400, "invalid_credentials"))
         check("yeni parol işləyir", (await pw_login({"email": "aysel@test.az"}, "YeniParol9")).status_code == 200)
@@ -507,8 +511,9 @@ async def main() -> None:
             if audiences is not None and "web-client.apps.googleusercontent.com" not in audiences:
                 raise oauth_core.OAuthError("aud uyğunsuz")
             info = google_users[token]
+            # əsl verify_google_token kimi: yalnız təsdiqli e-poçt qaytarılır
             return {"provider": "google", "sub": info["sub"], "email": info["email"],
-                    "name": info["name"], "avatar_url": info["pic"], "nonce": info["nonce"]}
+                    "email_verified": True, "name": info["name"], "avatar_url": info["pic"], "nonce": info["nonce"]}
 
         gotrue._google_exchange_code = fake_exchange
         oauth_core.verify_google_token = fake_verify_google

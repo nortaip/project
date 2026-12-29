@@ -311,6 +311,15 @@ async def change_verify(db: AsyncSession, user: User, otp: str) -> dict:
     return {"ok": True}
 
 
+async def has_change_verified(user_id: uuid.UUID | str) -> bool:
+    """İşarə var? (yandırmır — PUT /auth/v1/user əvvəl "eyni parol" kimi
+    yoxlamaları edir, işarəni yalnız parol həqiqətən yazılanda yandırır)."""
+    try:
+        return bool(await redis.exists(_change_verified_key(user_id)))
+    except Exception:  # noqa: BLE001
+        return False
+
+
 async def consume_change_verified(user_id: uuid.UUID | str) -> bool:
     """`change_verify` son 10 dəqiqədə uğurla keçibsə True (işarə bir dəfəlikdir)."""
     try:

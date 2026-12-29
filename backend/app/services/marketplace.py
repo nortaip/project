@@ -16,6 +16,7 @@ Qaydalar:
 """
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import date as date_cls
 from datetime import datetime, timedelta, timezone
@@ -34,6 +35,9 @@ from app.services.notify import (
 
 ADMIN_ROLES = ("admin", "master", "superadmin")
 OPEN_STATUSES = ("pending", "open", "new", "active")
+log = logging.getLogger(__name__)
+
+WITHDRAW_ROLES = ("provider", "pro", "seller")
 CANCELLABLE_STATUSES = ("pending", "open", "new", "accepted", "active")
 SUPPORT_CATEGORIES = ("general", "order", "payment", "kyc", "complaint", "provider")
 
@@ -384,12 +388,19 @@ async def cancel_opportunity(
         offer = (
             await db.execute(
                 text(
-                    "select id, provider_id, payment_method, offer_amount"
-                    " from opportunities_offers where id = :id for update"
+                    "select id, opportunity_id, provider_id, payment_method, offer_amount,"
+                    " status from opportunities_offers where id = :id for update"
                 ),
                 {"id": row.accepted_offer_id},
             )
         ).first()
+        if offer is not None and (offer.opportunity_id != row.id or offer.status != "accepted"):
+            # Təklif bu sifarişə aid deyil və ya artıq ödənilib/qaytarılıb — pul
+            # hərəkəti YOXDUR (əks halda ödənilmiş təklifi başqa sifarişə bağlayıb
+            # ləğv etməklə ikinci dəfə geri ödəniş almaq olurdu)
+            log.warning("cancel_opportunity %s: accepted_offer_id %s uyğun deyil (opp=%s status=%s)",
+                        row.id, offer.id, offer.opportunity_id, offer.status)
+            offer = None
         if offer is not None and offer.payment_method == "card":
             # Kart: provayderin kilidli escrow-u açılır (ona heç nə keçmir)
             locked = (
@@ -573,11 +584,16 @@ async def request_withdrawal(
 
     bal = (
         await db.execute(
-            text("select coalesce(balance,0) as b from profiles where id=:u for update"),
+            text("select coalesce(balance,0) as b, lower(coalesce(role,'')) as role"
+                 " from profiles where id=:u for update"),
             {"u": caller_id},
         )
     ).first()
-    if bal is None or Decimal(bal.b) < amount:
+    # Nağdlaşdırma yalnız icraçılar üçündür (REST marşrutu ilə eyni qayda) —
+    # müştəri balansı (kartla yükləmə / geri ödəniş) başqa karta çıxarılmır
+    if bal is None or bal.role not in WITHDRAW_ROLES:
+        raise OpError("Nağdlaşdırma yalnız ustalar üçündür", 403, code="NOT_PROVIDER")
+    if Decimal(bal.b) < amount:
         raise OpError("INSUFFICIENT_BALANCE: Balans yetərsizdir", 409,
                       code="INSUFFICIENT_BALANCE")
 

@@ -33,6 +33,10 @@ Təhlükəsizlik qərarları:
     bir dəfə işlənir; Google ID token-i `nonce` ilə həmin sorğuya bağlanır.
   * PKCE və bərpa kodları Redis-də hash kimi saxlanır, qısa ömürlüdür və
     bir dəfə işlənir (yanlış verifier də kodu yandırır).
+  * PUT /user ilə parol dəyişməsi (parolu olan hesabda) sübut tələb edir:
+    düzgün `current_password`, ya e-poçt bərpa keçidi ilə açılmış sessiya
+    (bir dəfəlik), ya da son 10 dəqiqədə keçmiş `verify_password_change_otp`
+    (mobil axın, bir dəfəlik). Oğurlanmış access token parolu dəyişə bilmir.
   * Refresh rotasiyası `/api/v1/auth/refresh` ilə eynidir: rotasiyadan çıxmış
     token-in təkrar istifadəsi bütün sessiyaları bağlayır. Yeganə fərq —
     REFRESH_REUSE_INTERVAL (standart 10 san) ərzində eyni token-in ikinci
@@ -67,6 +71,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1 import auth as auth_core
+from app.api.v1 import password as password_api
 from app.api.v1.auth import AuthFailure
 from app.compat.context import bearer_token
 from app.core import oauth as oauth_core
@@ -187,8 +192,8 @@ def _from_failure(e: AuthFailure) -> GoTrueError:
     code = e.code
     if code in ("email_taken", "phone_taken"):
         return GoTrueError(422, "user_already_exists", "User already registered")
-    if code == "locked":
-        return GoTrueError(429, "over_request_rate_limit", auth_core.failure_message("locked"))
+    if code in ("locked", "account_locked"):
+        return GoTrueError(429, "over_request_rate_limit", auth_core.failure_message(code))
     if code == "invalid_credentials":
         return GoTrueError(400, *_INVALID_CREDENTIALS)
     if code == "inactive":
@@ -627,8 +632,10 @@ async def token(request: Request, db: AsyncSession = Depends(get_db)) -> dict:
         user = await _grant_id_token(db, body)
         tokens = await _start_session(db, request, user)
     elif grant == "pkce":
-        user = await _grant_pkce(db, body)
+        user, kind = await _grant_pkce(db, body)
         tokens = await _start_session(db, request, user)
+        if kind == "recovery":
+            await auth_core.mark_recovery_session(tokens.refresh_token, _RECOVERY_TTL)
     else:
         raise GoTrueError(400, "validation_failed", "unsupported_grant_type")
     return await _session_payload(db, user, tokens)
@@ -693,7 +700,8 @@ async def _oauth_sign_in(db: AsyncSession, info: dict) -> User:
         "iss": "https://accounts.google.com" if info["provider"] == "google"
         else "https://appleid.apple.com",
         "sub": info["sub"], "provider_id": info["sub"],
-        "email": info.get("email"), "email_verified": bool(info.get("email")),
+        "email": info.get("email"),
+        "email_verified": bool(info.get("email")) and info.get("email_verified") is True,
         "phone_verified": False,
         "name": info.get("name"), "full_name": info.get("name"),
         "avatar_url": info.get("avatar_url"), "picture": info.get("avatar_url"),
@@ -774,7 +782,7 @@ async def _issue_pkce_code(user_id: uuid.UUID, challenge: str, method: str, kind
     return code
 
 
-async def _grant_pkce(db: AsyncSession, body: dict) -> User:
+async def _grant_pkce(db: AsyncSession, body: dict) -> tuple[User, str]:
     auth_code, verifier = body.get("auth_code"), body.get("code_verifier")
     if not isinstance(auth_code, str) or not auth_code or not isinstance(verifier, str) or not verifier:
         raise GoTrueError(
@@ -799,10 +807,59 @@ async def _grant_pkce(db: AsyncSession, body: dict) -> User:
         raise GoTrueError(404, "flow_state_not_found", "invalid flow state, no valid flow state found")
     if not user.is_active:
         raise GoTrueError(400, "user_banned", "User is banned")
-    return user
+    return user, str(flow.get("kind") or "")
 
 
 # ══ GET /user, PUT /user ══════════════════════════════════════════
+_REAUTH_NEEDED = (
+    "reauthentication_needed",
+    "Parolu dəyişmək üçün cari parolu daxil edin və ya təsdiq kodu ilə yoxlayın",
+)
+
+
+async def _password_change_proof(
+    user: User, claims: dict, body: dict
+) -> tuple[str, str | None]:
+    """Parolu olan hesabda parol dəyişməsinin sübutu (heç nə yandırılmır):
+      * ("current", None)    — gövdədə düzgün `current_password`;
+      * ("recovery", jti)    — sessiya e-poçt bərpa keçidi ilə açılıb (veb
+                               ResetPassword.tsx: cari parolu bilmir);
+      * ("otp", None)        — `verify_password_change_otp` son 10 dəqiqədə
+                               keçib (mobil change_password_screen.dart).
+    Heç biri yoxdursa 400 reauthentication_needed. Yanlış cari parol
+    identifikator brute-force sayğacına yazılır (login ilə ortaq kilid)."""
+    current = body.get("current_password")
+    ident = identifier_key(user.email or user.phone or str(user.id))
+    if isinstance(current, str) and current:
+        await auth_core.check_identifier_lock(ident)
+        if len(current) > _PASSWORD_MAX_LENGTH or not verify_password(
+            current, user.password_hash or ""
+        )[0]:
+            await auth_core.register_identifier_fail(ident)
+            raise GoTrueError(400, "invalid_credentials", "Cari parol yanlışdır")
+        return "current", None
+    jti = await auth_core.current_refresh_jti(claims)
+    if await auth_core.has_recovery_session(jti):
+        return "recovery", jti
+    if await password_api.has_change_verified(user.id):
+        return "otp", None
+    raise GoTrueError(400, *_REAUTH_NEEDED)
+
+
+async def _consume_password_change_proof(user: User, proof: tuple[str, str | None]) -> None:
+    """Bərpa / OTP sübutu bir dəfəlikdir: atomik silinir; paralel ikinci sorğu
+    (eyni sübutla) keçmir."""
+    kind, jti = proof
+    if kind == "recovery":
+        ok = await auth_core.take_recovery_session(jti)
+    elif kind == "otp":
+        ok = await password_api.consume_change_verified(user.id)
+    else:
+        ok = True
+    if not ok:
+        raise GoTrueError(400, *_REAUTH_NEEDED)
+
+
 @router.get("/user")
 async def get_user(request: Request, db: AsyncSession = Depends(get_db)) -> dict:
     user, _ = await _current_user(request, db)
@@ -833,12 +890,19 @@ async def update_user(request: Request, db: AsyncSession = Depends(get_db)) -> d
     password_changed = False
     if body.get("password") is not None:
         password = _check_password_strength(body.get("password"))
-        if user.password_hash and verify_password(password, user.password_hash)[0]:
-            # Mobil klient (change_password_screen.dart) mesajda "same" axtarır
-            raise GoTrueError(
-                422, "same_password",
-                "New password should be different from the old password (same password).",
-            )
+        if user.password_hash:
+            # Oğurlanmış access token ilə parolu dəyişib hesabı ələ keçirmək
+            # olmasın: sübut tələb olunur (bax `_password_change_proof`).
+            # Yoxlama "eyni parol" yoxlamasından ƏVVƏLdir — yoxsa 422
+            # same_password cavabı cari parolu sınamaq üçün oracle olardı.
+            proof = await _password_change_proof(user, claims, body)
+            if verify_password(password, user.password_hash)[0]:
+                # Mobil klient (change_password_screen.dart) mesajda "same" axtarır
+                raise GoTrueError(
+                    422, "same_password",
+                    "New password should be different from the old password (same password).",
+                )
+            await _consume_password_change_proof(user, proof)
         user.password_hash = hash_password(password)
         password_changed = True
 
@@ -1025,6 +1089,7 @@ async def verify_link(request: Request, db: AsyncSession = Depends(get_db)) -> R
                                code="validation_failed",
                                description="PKCE flow is required for this redirect URL", status=303)
     tokens = await _start_session(db, request, user)
+    await auth_core.mark_recovery_session(tokens.refresh_token, _RECOVERY_TTL)
     session = await _session_payload(db, user, tokens)
     fragment = {k: session[k] for k in
                 ("access_token", "expires_at", "expires_in", "refresh_token", "token_type")}
@@ -1045,6 +1110,7 @@ async def verify_otp(request: Request, db: AsyncSession = Depends(get_db)) -> di
         raise GoTrueError(403, "otp_expired", "Token has expired or is invalid")
     user, _ = found
     tokens = await _start_session(db, request, user)
+    await auth_core.mark_recovery_session(tokens.refresh_token, _RECOVERY_TTL)
     return await _session_payload(db, user, tokens)
 
 

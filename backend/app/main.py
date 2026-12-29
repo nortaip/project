@@ -70,6 +70,8 @@ app = FastAPI(
     title=settings.APP_NAME,
     docs_url="/docs" if settings.ENV != "production" else None,
     redoc_url=None,
+    # Prod-da API sxemi (/openapi.json) açıq olmasın — bütün endpoint-ləri göstərir
+    openapi_url="/openapi.json" if settings.ENV != "production" else None,
     lifespan=lifespan,
 )
 

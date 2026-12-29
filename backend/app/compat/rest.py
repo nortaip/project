@@ -8,6 +8,7 @@ import uuid
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request, Response
+from sqlalchemy import text as sa_text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.compat import rpc as rpc_registry
@@ -64,6 +65,18 @@ async def call_rpc(name: str, request: Request, db: AsyncSession = Depends(get_d
             if not isinstance(args, dict):
                 raise ApiError(400, "PGRST102", "RPC arqumentləri JSON obyekti olmalıdır")
         if caller.user_id is not None:
+            # JWT-dəki rola etibar edilmir: token veriləndən sonra rolu alınmış
+            # və ya bloklanmış hesab köhnə tokenlə RPC çağıra bilməməlidir
+            # (cədvəl sorğularındakı `rls_connection` yoxlaması ilə eyni)
+            row = (
+                await db.execute(
+                    sa_text("select is_active, role from users where id = :id"),
+                    {"id": caller.user_id},
+                )
+            ).first()
+            if row is None or not row.is_active:
+                raise ApiError(401, "PGRST301", "Hesab aktiv deyil")
+            caller.app_role = row.role
             await set_actor(db, caller.user_id)   # audit trigger-ləri üçün aktyor
         result = await rpc_registry.call(name, args, db, caller)
     except ApiError as e:

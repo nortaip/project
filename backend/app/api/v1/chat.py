@@ -48,6 +48,25 @@ async def open_conversation(
     """İdempotent: mövcud söhbət varsa onu qaytarır (open_conversation portu)."""
     if body.peer_id == user.id:
         raise HTTPException(status_code=400, detail="Özünüzlə söhbət aça bilməzsiniz")
+    if body.opportunity_id is not None:
+        # Sifariş çatı: RPC ilə eyni qayda — usta yalnız təklif verdiyi sifarişə,
+        # müştəri yalnız öz sifarişinə (başqasının adından çat açılmır)
+        before = (await db.execute(text(
+            "select id from conversations where opportunity_id = :o"
+            " and (customer_id = :u or provider_id = :u)"
+            " and (customer_id = :p or provider_id = :p) limit 1"),
+            {"o": body.opportunity_id, "u": user.id, "p": body.peer_id})).first()
+        if before:
+            return {"id": str(before.id), "created": False}
+        try:
+            conv_id = await marketplace.open_conversation(
+                db, caller_id=user.id, opportunity_id=body.opportunity_id,
+                peer_id=body.peer_id)
+            await db.commit()
+        except OpError as e:
+            await db.rollback()
+            raise HTTPException(status_code=e.status, detail=str(e)) from e
+        return {"id": str(conv_id), "created": True}
     existing = (
         await db.execute(
             text(

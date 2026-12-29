@@ -670,6 +670,10 @@ async def customer_net_paid(db: AsyncSession, *, offer_id, customer_id) -> Decim
     return max(-Decimal(paid.s), Decimal(0))
 
 
+# Sifarişin tərəfləri (müştəri/usta) geri ödənişi yalnız bu mərhələlərdə edə bilər
+REFUNDABLE_BY_PARTY_STATUSES = ("accepted", "i-am-here", "ongoing")
+
+
 async def refund_offer(
     db: AsyncSession, *, offer_id: uuid.UUID, caller_id: uuid.UUID | None,
     caller_role: str, reason: str | None = None,
@@ -719,6 +723,12 @@ async def refund_offer(
         return {"ok": True, "already_refunded": True}
     if offer.status != "accepted":
         raise MoneyError(f"OFFER_NOT_REFUNDABLE: status={offer.status}")
+    # Müştəri pulu yalnız iş təhvil verilməmişkən geri ala bilər — "yoxlamada"
+    # (pending_review), tamamlanmış və ya mübahisəli sifarişdə qərarı admin verir
+    # (əks halda iş görüləndən sonra ödənişi geri çəkmək olurdu)
+    if caller_role not in ("system", *_ADMIN_ROLES, "support") \
+            and opp.status not in REFUNDABLE_BY_PARTY_STATUSES:
+        raise MoneyError(f"OFFER_NOT_REFUNDABLE: opportunity status={opp.status}")
 
     amount = await customer_net_paid(db, offer_id=offer_id, customer_id=customer)
 

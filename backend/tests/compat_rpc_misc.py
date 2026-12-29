@@ -1032,6 +1032,30 @@ async def main() -> None:
             check("withdrawals.external_id yazıldı", (await q(
                 "select external_id from withdrawals where id=:w", w=wd3)).external_id == "PAY-9")
 
+            # Epoint cavabı bilinmir (5xx / əlaqə kəsildi) — pul gedib-getmədiyi
+            # məlum deyil: təkrar payout BLOKLANIR (ikiqat ödəniş olmasın)
+            wd4 = await new_withdrawal(prov)
+            fake.next["execute-pay"] = (500, {})
+            r = await fn("process-withdrawal", {"withdrawal_id": wd4, "action": "payout"},
+                         adm["h"])
+            check("payout nəticəsi bilinmir → 502 PAYOUT_RESULT_UNKNOWN, pending qalır",
+                  r.status_code == 502 and r.json()["error"] == "PAYOUT_RESULT_UNKNOWN"
+                  and (await q("select status from withdrawals where id=:w", w=wd4)).status
+                  == "pending", r.text)
+            n_pay = sum(1 for ep_, _ in fake.calls if ep_ == "execute-pay")
+            fake.next["execute-pay"] = (200, {"status": "success", "transaction": "PAY-10"})
+            r = await fn("process-withdrawal", {"withdrawal_id": wd4, "action": "payout"},
+                         adm["h"])
+            check("təkrar payout → 409 PAYOUT_ALREADY_ATTEMPTED, Epoint-ə ikinci sorğu yoxdur",
+                  r.status_code == 409 and r.json()["error"] == "PAYOUT_ALREADY_ATTEMPTED"
+                  and sum(1 for ep_, _ in fake.calls if ep_ == "execute-pay") == n_pay, r.text)
+            r = await fn("process-withdrawal", {"withdrawal_id": wd4, "action": "manual",
+                                                "notes": "Epoint-də yoxlandı, ödənilib"},
+                         adm["h"])
+            check("admin Epoint-də yoxlayıb manual bağlaya bilir",
+                  r.json().get("status") == "processed", r.text)
+            fake.next.pop("execute-pay", None)
+
             # ═════════════════ admin-change-password ═════════════════
             print("── admin-change-password ──")
             body = {"user_id": other["user_id"], "new_password": "AdminVerdi#7"}
@@ -1040,6 +1064,11 @@ async def main() -> None:
                   and r.json() == {"error": "Yalnız admin üçün!"})
             r = await fn("admin-change-password", {**body, "new_password": "123"}, adm["h"])
             check("qısa parol → 400", r.status_code == 400)
+            await exe("update users set role='superadmin' where id=:u", u=other["user_id"])
+            r = await fn("admin-change-password", body, adm["h"])
+            check("adi admin superadmin-in parolunu dəyişə bilmir → 403",
+                  r.status_code == 403, r.text)
+            await exe("update users set role='customer' where id=:u", u=other["user_id"])
             r = await fn("admin-change-password", {"user_id": other["user_id"]}, adm["h"])
             check("parol yoxdur → 400", r.status_code == 400
                   and r.json() == {"error": "Missing user_id or new_password"})
@@ -1103,8 +1132,8 @@ async def main() -> None:
             r = await c.post("/api/v1/auth/refresh", json={"refresh_token": gone["refresh_token"]})
             check("refresh sessiyası ölüb", r.status_code == 401)
             r = await rpc("request_password_change_otp", None, gone["h"])
-            check("hələ etibarlı access token RPC-də işləmir → AUTH_REQUIRED",
-                  r.json() == {"ok": False, "error": "AUTH_REQUIRED"}, r.text)
+            check("silinmiş hesabın hələ etibarlı tokeni RPC-də işləmir → 401",
+                  r.status_code == 401, r.text)
             r = await fn("delete-account", None, gone["h"])
             check("təkrar silmə → 401", r.status_code == 401)
 
@@ -1126,8 +1155,8 @@ async def main() -> None:
             check("refresh sessiyası ölüb", r.status_code == 401)
             r = await rpc("submit_kyc_renewal", {"p_selfie_path": f"{keeper['user_id']}/s.jpg"},
                           keeper["h"])
-            check("deaktiv hesabın tokeni RPC-də → NOT_AUTHENTICATED",
-                  r.json() == {"ok": False, "error": "NOT_AUTHENTICATED"}, r.text)
+            check("deaktiv hesabın tokeni RPC-də → 401",
+                  r.status_code == 401, r.text)
             check("epoint saxtasına imzasız sorğu getmədi", fake.bad_signatures == 0)
     finally:
         smtp.stop()

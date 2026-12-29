@@ -21,10 +21,11 @@ class OAuthError(Exception):
 
 # ── Google ────────────────────────────────────────────────────────
 def verify_google_token(token: str, audiences: list[str] | None = None) -> dict:
-    """Google ID token → {sub, email, name, picture, nonce}. Yanlışsa OAuthError.
+    """Google ID token → {sub, email, email_verified, name, picture, nonce}. Yanlışsa OAuthError.
 
     `audiences` verilərsə `aud` MÜTLƏQ onlardan biri olmalıdır (veb OAuth kod
-    axını öz client id-sini tələb edir); verilməzsə GOOGLE_CLIENT_IDS işlənir."""
+    axını öz client id-sini tələb edir); verilməzsə GOOGLE_CLIENT_IDS işlənir.
+    Hər iki halda siyahı boşdursa token qəbul edilmir."""
     try:
         info = google_id_token.verify_oauth2_token(
             token, google_requests.Request()
@@ -33,14 +34,17 @@ def verify_google_token(token: str, audiences: list[str] | None = None) -> dict:
         raise OAuthError(f"Google token etibarsızdır: {e}") from e
 
     allowed = audiences if audiences is not None else settings.google_client_ids_list
-    if (allowed or audiences is not None) and info.get("aud") not in allowed:
+    # Siyahı boşdursa token RƏDD olunur: əks halda istənilən (başqa tətbiq
+    # üçün verilmiş) Google token-i ilə giriş mümkün olardı
+    if not allowed or info.get("aud") not in allowed:
         raise OAuthError("Google token bu tətbiq üçün deyil (aud uyğunsuz)")
-    if not info.get("email_verified", False):
+    if info.get("email_verified") not in (True, "true"):
         raise OAuthError("Google email təsdiqlənməyib")
     return {
         "provider": "google",
         "sub": info["sub"],
         "email": info.get("email"),
+        "email_verified": True,
         "name": info.get("name"),
         "avatar_url": info.get("picture"),
         "nonce": info.get("nonce"),  # çağıran tərəf replay yoxlaması üçün
@@ -64,7 +68,7 @@ async def _apple_public_keys() -> list[dict]:
 
 
 async def verify_apple_token(identity_token: str) -> dict:
-    """Apple identity token → {sub, email}. İmza Apple açıq açarı ilə yoxlanır."""
+    """Apple identity token → {sub, email, email_verified}. İmza Apple açıq açarı ilə yoxlanır."""
     try:
         header = jwt.get_unverified_header(identity_token)
         keys = await _apple_public_keys()
@@ -97,6 +101,8 @@ async def verify_apple_token(identity_token: str) -> dict:
         "provider": "apple",
         "sub": payload["sub"],
         "email": payload.get("email"),
+        # Apple bunu bool və ya "true"/"false" sətri kimi verir; yoxdursa təsdiqsiz
+        "email_verified": payload.get("email_verified") in (True, "true"),
         "name": None,  # Apple adı yalnız ilk dəfə klientdə verir
         "avatar_url": None,
         "nonce": payload.get("nonce"),  # çağıran tərəf replay yoxlaması üçün

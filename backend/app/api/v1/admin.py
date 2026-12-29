@@ -234,6 +234,32 @@ async def users(
     return [dict(r._mapping) for r in rows]
 
 
+# master/superadmin hesabları yalnız superadmin tərəfindən idarə olunur
+_PROTECTED_ROLES = ("master", "superadmin")
+
+
+async def ensure_can_manage_user(db: AsyncSession, admin: User, user_id) -> None:
+    """Hədəf hesab master/superadmin-dirsə (users.role VƏ YA profiles.role) və
+    çağıran superadmin deyilsə AdminError(403). Bloklama, rol dəyişmə, redaktə,
+    parol dəyişmə kimi hədəf istifadəçini dəyişən hər admin əməliyyatı bunu
+    çağırmalıdır (svc_update_user / svc_set_user_role-dakı qayda ilə eyni)."""
+    if admin.role == "superadmin":
+        return
+    row = (
+        await db.execute(
+            text("select lower(coalesce(u.role, '')) as ur,"
+                 "       lower(coalesce(p.role, '')) as pr"
+                 "  from users u left join profiles p on p.id = u.id"
+                 " where u.id = cast(:id as uuid)"),
+            {"id": str(user_id)},
+        )
+    ).first()
+    if row is not None and (row.ur in _PROTECTED_ROLES or row.pr in _PROTECTED_ROLES):
+        raise AdminError(
+            403, "master/superadmin hesabını yalnız superadmin dəyişə bilər",
+            "Forbidden: only superadmin can manage a master/superadmin account")
+
+
 @router.post("/users/{user_id}/active")
 async def set_user_active(
     user_id: uuid.UUID,
@@ -243,6 +269,10 @@ async def set_user_active(
 ) -> dict:
     if user_id == admin.id:
         raise HTTPException(status_code=400, detail="Özünüzü bloklaya bilməzsiniz")
+    try:
+        await ensure_can_manage_user(db, admin, user_id)
+    except AdminError as e:
+        raise _http(e) from e
     await db.execute(
         text("update users set is_active=:a where id=:id"),
         {"a": body.active, "id": user_id},
@@ -897,7 +927,9 @@ async def svc_set_user_role(
             {"id": str(user_id) if user_id else None},
         )
     ).first()
-    if (target.user_role or "") in ("master", "superadmin") and admin.role != "superadmin":
+    if ((target.user_role or "").lower() in _PROTECTED_ROLES
+            or (target.profile_role or "").lower() in _PROTECTED_ROLES) \
+            and admin.role != "superadmin":
         raise AdminError(
             403, "master/superadmin rolunu yalnız superadmin dəyişə bilər",
             "Forbidden: only superadmin can change a master/superadmin role")
@@ -969,7 +1001,8 @@ async def svc_update_user(db: AsyncSession, *, admin: User, user_id, data) -> di
         {"id": str(user_id)})).first()
     if t is None:
         raise AdminError(404, "İstifadəçi tapılmadı")
-    if (t.user_role or "") in ("master", "superadmin") and admin.role != "superadmin":
+    if ((t.user_role or "").lower() in _PROTECTED_ROLES
+            or (t.profile_role or "").lower() in _PROTECTED_ROLES) and admin.role != "superadmin":
         raise AdminError(403, "master/superadmin hesabını yalnız superadmin dəyişə bilər")
 
     prof: dict = {}

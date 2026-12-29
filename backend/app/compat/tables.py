@@ -148,6 +148,41 @@ def _q(ident: str) -> str:
     return '"' + ident.replace('"', '""') + '"'
 
 
+# ── Şəxsi profil sütunları ──
+# RLS hamıya bütün profilləri oxumağa icazə verir (usta kartları, adlar); amma
+# başqasının e-poçtu, ünvanı, balansı, payout kartı və s. heç kimə lazım deyil.
+# profiles hər yerdə (üst sorğu, embed, !inner, count) maskalanmış alt sorğudan
+# oxunur — filtr/sıralama da maskalanmış dəyər üzərində işləyir, yəni
+# `profiles?email=eq.x` ilə başqasının e-poçtunu yoxlamaq da olmur.
+_PROFILE_NEVER = frozenset({"password_hash"})
+_PROFILE_PRIVATE = frozenset({
+    "email", "address", "birth_date", "balance", "settings", "bonus_balance",
+    "total_bonus_earned", "epoint_card_uid", "epoint_card_mask", "last_kyc_approved_at"})
+# Ustanın telefonu/yeri ictimaidir (müştəri zəng edir, xəritə); müştərininki
+# yalnız onun aktiv sifarişini icra edənə görünür
+_PROFILE_CONTACT = frozenset({"phone_number", "latitude", "longitude"})
+_SELF_OR_STAFF = "(_p.id = auth.uid() or (select public.ellit_viewer_is_staff()))"
+_CONTACT_OK = (f"({_SELF_OR_STAFF} or lower(coalesce(_p.role, '')) in ('provider', 'pro', 'seller')"
+               " or public.ellit_can_see_contact(_p.id))")
+
+
+def _src(t: "Table") -> str:
+    """FROM mənbəyi: adi cədvəl və ya (profiles üçün) maskalanmış alt sorğu."""
+    if t.name != "profiles":
+        return f"public.{_q(t.name)}"
+    cols = []
+    for c in t.columns:
+        if c in _PROFILE_NEVER:
+            cols.append(f"null::{t.columns[c]} as {_q(c)}")
+        elif c in _PROFILE_PRIVATE:
+            cols.append(f"case when {_SELF_OR_STAFF} then _p.{_q(c)} end as {_q(c)}")
+        elif c in _PROFILE_CONTACT:
+            cols.append(f"case when {_CONTACT_OK} then _p.{_q(c)} end as {_q(c)}")
+        else:
+            cols.append(f"_p.{_q(c)}")
+    return f"(select {', '.join(cols)} from public.profiles as _p)"
+
+
 def _bad(message: str, code: str = "PGRST100", status: int = 400, **kw) -> ApiError:
     return ApiError(status, code, message, **kw)
 
@@ -445,7 +480,7 @@ class Builder:
             sub_inner: list[str] = []
             cols = self.fields(target, ea, it.items, opts.get("nested", {}), sub_inner)
             where += sub_inner
-            sub = f"select {cols} from public.{_q(target.name)} as {ea} where " + " and ".join(where)
+            sub = f"select {cols} from {_src(target)} as {ea} where " + " and ".join(where)
             if many:
                 sub += self.order_sql(target, ea, opts.get("order"))
                 if opts.get("limit") is not None:
@@ -458,7 +493,7 @@ class Builder:
             out.append(f"{expr} as {_q(it.alias or it.rel)}")
             if it.inner:
                 inner_out.append(
-                    f"exists (select 1 from public.{_q(target.name)} as {ea} where "
+                    f"exists (select 1 from {_src(target)} as {ea} where "
                     + " and ".join(where) + ")")
         return ", ".join(out) if out else f"{a}.*"
 
@@ -582,7 +617,7 @@ def _inner_conds(b: Builder, t: Table, a: str, items: list, embedded: dict) -> l
             w = [f"{ea}.{_q(tc)} = {a}.{_q(pc)}" for pc, tc in pairs]
             w += [b.cond_sql(target, ea, c) for c in opts.get("filters", [])]
             w += _inner_conds(b, target, ea, it.items, opts.get("nested", {}))
-            out.append(f"exists (select 1 from public.{_q(target.name)} as {ea} where "
+            out.append(f"exists (select 1 from {_src(target)} as {ea} where "
                        + " and ".join(w) + ")")
     return out
 
@@ -630,11 +665,11 @@ async def read(table: str, request: Request) -> Response:
         limit = min(q.limit if q.limit is not None else MAX_ROWS, MAX_ROWS)
         head = request.method == "HEAD"
         count_mode = _prefer(request).get("count")
-        sql = (f"select row_to_json(_r)::text from (select {cols} from public.{_q(t.name)} as {a}"
+        sql = (f"select row_to_json(_r)::text from (select {cols} from {_src(t)} as {a}"
                f"{where}{b.order_sql(t, a, q.order)} limit {limit} offset {q.offset}) _r")
         # count: eyni şərtlər, öz parametr siyahısı ilə (select sütunları lazım deyil)
         wb = Builder(schema)
-        count_sql = (f"select count(*) from public.{_q(t.name)} as {a}"
+        count_sql = (f"select count(*) from {_src(t)} as {a}"
                      f"{_where(wb, t, a, q, _inner_conds(wb, t, a, items, q.embedded))}")
 
         async def work(conn: asyncpg.Connection):

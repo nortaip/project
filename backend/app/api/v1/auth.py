@@ -1,4 +1,7 @@
-"""Auth endpointləri: qeydiyyat, giriş, refresh rotasiyası, Google/Apple, çıxış.
+"""Auth endpointləri: qeydiyyat, giriş, refresh rotasiyası, çıxış.
+
+Google/Apple girişi /auth/v1 (app/compat/gotrue.py) üzərindən gedir; burada
+yalnız paylaşılan `oauth_find_or_create` qalır.
 
 Giriş və qeydiyyat e-poçt VƏ YA telefon nömrəsi ilə işləyir (Supabase-dən
 köçən istifadəçilərin bir hissəsinin yalnız telefonu var).
@@ -25,7 +28,6 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
-from app.core import oauth as oauth_core
 from app.core.config import settings
 from app.core.security import (
     create_access_token,
@@ -80,15 +82,6 @@ class LoginIn(BaseModel):
         return self
 
 
-class GoogleIn(BaseModel):
-    id_token: str
-
-
-class AppleIn(BaseModel):
-    identity_token: str
-    name: str | None = None  # Apple adı yalnız ilk girişdə verir
-
-
 class RefreshIn(BaseModel):
     refresh_token: str
 
@@ -108,7 +101,7 @@ class TokenOut(BaseModel):
 # Ona görə biznes qaydaları burada `AuthFailure` atır, HTTP-dən xəbərsizdir.
 class AuthFailure(Exception):
     """Kimlik əməliyyatının rədd səbəbi (`code`):
-    email_taken | phone_taken | locked | invalid_credentials | inactive |
+    email_taken | phone_taken | locked | account_locked | invalid_credentials | inactive |
     refresh_invalid | refresh_reused | user_gone"""
 
     def __init__(self, code: str) -> None:
@@ -120,6 +113,8 @@ _FAILURE_HTTP: dict[str, tuple[int, str]] = {
     "email_taken": (409, "Bu email artıq qeydiyyatdadır"),
     "phone_taken": (409, "Bu telefon nömrəsi artıq qeydiyyatdadır"),
     "locked": (429, "Çox uğursuz cəhd — 15 dəqiqə sonra yenidən yoxlayın"),
+    "account_locked": (429, "Çoxlu uğursuz giriş cəhdinə görə hesab müvəqqəti kilidləndi"
+                            " — 15 dəqiqə sonra yenidən yoxlayın"),
     "invalid_credentials": (401, "Email/telefon və ya parol yanlışdır"),
     "inactive": (403, "Hesab deaktivdir"),
     "refresh_invalid": (401, "Refresh token etibarsızdır"),
@@ -158,6 +153,54 @@ async def current_refresh_jti(access_claims: dict) -> str | None:
         return await redis.get(f"at:{access_claims.get('jti')}")
     except Exception:  # noqa: BLE001
         return None
+
+
+# ── Bərpa sessiyası işarəsi ───────────────────────────────────────
+# E-poçt bərpa keçidi (/auth/v1/verify) ilə açılan sessiya cari parolu
+# bilmədən parolu BİR DƏFƏ dəyişə bilər. İşarə refresh sessiyasının jti-sinə
+# bağlıdır (access → refresh xəritəsi `at:<jti>`) və refresh rotasiyasında
+# varis sessiyaya keçir (klient access token-i yeniləsə də işarə itmir).
+_RECOVERY_SESSION_PREFIX = "recsess:"
+
+
+async def mark_recovery_session(refresh_token: str, ttl: int) -> None:
+    try:
+        jti = decode_token(refresh_token, "refresh")["jti"]
+        await redis.setex(f"{_RECOVERY_SESSION_PREFIX}{jti}", int(ttl), "1")
+    except Exception:  # noqa: BLE001 — işarə olmasa klient cari parolu istəyəcək
+        pass
+
+
+async def has_recovery_session(refresh_jti: str | None) -> bool:
+    if not refresh_jti:
+        return False
+    try:
+        return bool(await redis.exists(f"{_RECOVERY_SESSION_PREFIX}{refresh_jti}"))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+async def take_recovery_session(refresh_jti: str | None) -> bool:
+    """İşarəni atomik silir; silən sorğu True alır (bir dəfəlik)."""
+    if not refresh_jti:
+        return False
+    try:
+        return bool(await redis.delete(f"{_RECOVERY_SESSION_PREFIX}{refresh_jti}"))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+async def _carry_recovery_mark(old_jti: str, new_refresh_token: str) -> None:
+    key = f"{_RECOVERY_SESSION_PREFIX}{old_jti}"
+    try:
+        ttl = await redis.ttl(key)
+        if ttl is None or ttl <= 0:
+            return
+        new_jti = decode_token(new_refresh_token, "refresh")["jti"]
+        await redis.setex(f"{_RECOVERY_SESSION_PREFIX}{new_jti}", ttl, "1")
+        await redis.delete(key)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 async def _issue_tokens(
@@ -286,7 +329,13 @@ async def create_account(
 async def oauth_find_or_create(
     db: AsyncSession, info: dict, fallback_name: str | None
 ) -> User:
-    """OAuth kimliyi ilə user tap/yarat (hesab bağlama daxil)."""
+    """OAuth kimliyi ilə user tap/yarat (hesab bağlama daxil).
+
+    E-poçtla hesab bağlama yalnız provayder e-poçtu TƏSDİQLƏYİBSƏ
+    (`info["email_verified"]`) olur. Mövcud hesabın öz e-poçtu təsdiqsizdirsə
+    ("pre-hijack": hücumçu qurbanın e-poçtu ilə əvvəlcədən parol hesabı açıb),
+    bağlanmadan əvvəl həmin hesabın parolu silinir və bütün sessiyaları
+    bağlanır — e-poçtun əsl sahibi provayderdir, hücumçunun parolu qalmamalıdır."""
     res = await db.execute(
         select(OAuthIdentity).where(
             OAuthIdentity.provider == info["provider"],
@@ -299,16 +348,32 @@ async def oauth_find_or_create(
             await db.execute(select(User).where(User.id == identity.user_id))
         ).scalar_one()
     else:
+        email = (info.get("email") or "").strip().lower() or None
+        verified = bool(email) and info.get("email_verified") is True
         user = None
-        if info.get("email"):
+        revoke_user: uuid.UUID | None = None
+        if email and verified:
             user = (
-                await db.execute(select(User).where(User.email == info["email"]))
+                await db.execute(select(User).where(User.email == email))
             ).scalar_one_or_none()
+            if user is not None and not user.email_verified:
+                # Təsdiqsiz hesab: əvvəlcədən qoyulmuş parol və sessiyalar ləğv
+                user.password_hash = None
+                user.email_verified = True
+                revoke_user = user.id
         if user is None:
+            if email and not verified:
+                # Təsdiqsiz provayder e-poçtu: bağlama yoxdur; ünvan başqa
+                # hesabdadırsa yeni hesab e-poçtsuz yaranır (unikal indeks)
+                taken = (
+                    await db.execute(select(User.id).where(User.email == email))
+                ).first()
+                if taken:
+                    email = None
             user = User(
-                email=info.get("email"),
+                email=email,
                 role="customer",
-                email_verified=bool(info.get("email")),
+                email_verified=verified,
             )
             db.add(user)
             await db.flush()
@@ -327,19 +392,11 @@ async def oauth_find_or_create(
             )
         )
         await db.commit()
+        if revoke_user is not None:
+            await revoke_sessions(db, revoke_user)
     if not user.is_active:
         raise AuthFailure("inactive")
     return user
-
-
-async def _oauth_login(
-    db: AsyncSession, request: Request, info: dict, fallback_name: str | None
-) -> TokenOut:
-    try:
-        user = await oauth_find_or_create(db, info, fallback_name)
-    except AuthFailure as e:
-        raise _http(e) from e
-    return await _issue_tokens(db, user, request)
 
 
 # ── Endpointlər ───────────────────────────────────────────────────
@@ -357,12 +414,36 @@ async def register(
     return await _issue_tokens(db, user, request)
 
 
-_LOCKOUT_LIMIT = 5          # ardıcıl uğursuz cəhd
+_LOCKOUT_LIMIT = 5          # ardıcıl uğursuz cəhd (identifikator + IP)
 _LOCKOUT_WINDOW = 900       # 15 dəqiqə
+# IP-dən asılı olmayan sayğac: hücumçu IP dəyişərək (botnet / proksi) eyni
+# hesabın parolunu sınaya bilməsin. Açar `lock:<ident>:*` formasındadır ki,
+# parol dəyişəndə/bərpa olunanda mövcud təmizləmə (scan) onu da silsin.
+_IDENT_LOCKOUT_LIMIT = 20
+_IDENT_SUFFIX = "any"
+
+
+def _ident_lock_key(ident_key: str) -> str:
+    return f"lock:{ident_key}:{_IDENT_SUFFIX}"
+
+
+async def check_identifier_lock(ident_key: str) -> None:
+    """Identifikator (bütün IP-lər üzrə) kilidlidirsə AuthFailure("account_locked")."""
+    try:
+        fails = int(await redis.get(_ident_lock_key(ident_key)) or 0)
+    except Exception:  # noqa: BLE001
+        return
+    if fails >= _IDENT_LOCKOUT_LIMIT:
+        raise AuthFailure("account_locked")
+
+
+async def register_identifier_fail(ident_key: str) -> None:
+    await _register_fail(_ident_lock_key(ident_key))
 
 
 async def _check_lockout(email: str, ip: str) -> str:
     """Brute-force lockout açarı qaytarır; kilidlidirsə AuthFailure atır."""
+    await check_identifier_lock(email)
     key = f"lock:{email}:{ip}"
     try:
         fails = int(await redis.get(key) or 0)
@@ -382,22 +463,40 @@ async def _register_fail(key: str) -> None:
         pass
 
 
+# Naməlum istifadəçi / parolsuz hesab üçün saxta hash: cavab vaxtı mövcud
+# hesabdakı Argon2 yoxlaması ilə eyni olsun (vaxtla sadalama hücumu).
+_DUMMY_HASH: str | None = None
+
+
+def _dummy_hash() -> str:
+    global _DUMMY_HASH
+    if _DUMMY_HASH is None:
+        _DUMMY_HASH = hash_password(uuid.uuid4().hex)
+    return _DUMMY_HASH
+
+
 async def authenticate_password(
     db: AsyncSession, identifier: str, password: str, ip: str
 ) -> User:
     """E-poçt/telefon + parol yoxlaması: lockout, "hesab yoxdur"/"parol səhvdir"
     fərqləndirilməməsi, bcrypt → Argon2 rehash. Uğursuzluq → AuthFailure."""
-    lock_key = await _check_lockout(identifier_key(identifier), ip)
+    ident = identifier_key(identifier)
+    lock_key = await _check_lockout(ident, ip)
     user = await find_user(db, identifier)
     if user is None or not user.password_hash:
+        verify_password(password, _dummy_hash())   # vaxt bərabərliyi
         await _register_fail(lock_key)
+        await register_identifier_fail(ident)
         raise AuthFailure("invalid_credentials")
     ok, needs_rehash = verify_password(password, user.password_hash)
     if not ok:
         await _register_fail(lock_key)
+        await register_identifier_fail(ident)
         raise AuthFailure("invalid_credentials")
     try:
-        await redis.delete(lock_key)  # uğurlu giriş → sayğac sıfırlanır
+        # uğurlu giriş → yalnız bu IP-nin sayğacı sıfırlanır; ümumi sayğac
+        # qalır (hücumçu öz hesabına girib qurbanın sayğacını sıfırlaya bilməz)
+        await redis.delete(lock_key)
     except Exception:
         pass
     if not user.is_active:
@@ -420,26 +519,17 @@ async def login(
     return await _issue_tokens(db, user, request)
 
 
-@router.post("/google", response_model=TokenOut)
-async def login_google(
-    body: GoogleIn, request: Request, db: AsyncSession = Depends(get_db)
-) -> TokenOut:
-    try:
-        info = oauth_core.verify_google_token(body.id_token)
-    except oauth_core.OAuthError as e:
-        raise HTTPException(status_code=401, detail=str(e)) from e
-    return await _oauth_login(db, request, info, None)
+# Köhnə native giriş marşrutları: veb və mobil klientlər Supabase uyğun
+# /auth/v1/token?grant_type=id_token və /auth/v1/authorize işlədir. Bu
+# marşrutlar nonce yoxlaması olmadan işləyirdi — bağlıdır (410 Gone).
+@router.post("/google", status_code=410)
+async def login_google() -> None:
+    raise HTTPException(status_code=410, detail="Bu giriş üsulu artıq dəstəklənmir")
 
 
-@router.post("/apple", response_model=TokenOut)
-async def login_apple(
-    body: AppleIn, request: Request, db: AsyncSession = Depends(get_db)
-) -> TokenOut:
-    try:
-        info = await oauth_core.verify_apple_token(body.identity_token)
-    except oauth_core.OAuthError as e:
-        raise HTTPException(status_code=401, detail=str(e)) from e
-    return await _oauth_login(db, request, info, body.name)
+@router.post("/apple", status_code=410)
+async def login_apple() -> None:
+    raise HTTPException(status_code=410, detail="Bu giriş üsulu artıq dəstəklənmir")
 
 
 # Refresh token-in "iddiası": `rt:<jti>` açarını silən YEGANƏ sorğu rotasiya
@@ -562,6 +652,7 @@ async def rotate_refresh_session(
         await db.commit()
         raise AuthFailure("user_gone")
     tokens = await _issue_tokens(db, user, request)
+    await _carry_recovery_mark(jti, tokens.refresh_token)
     if reuse_interval > 0 and redis_up:
         try:
             await redis.set(f"rtgrace:{jti}", tokens.refresh_token, ex=int(reuse_interval))

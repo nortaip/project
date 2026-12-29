@@ -78,7 +78,19 @@ const PAYMENT: Record<string, { label: string; Icon: typeof CreditCard }> = {
   balance: { label: 'Balansdan', Icon: Wallet },
 };
 
-const absUrl = (u: string) => (u.startsWith('/') ? `${API_BASE_URL}${u}` : u);
+// Şəkil ünvanları müştəridən gəlir: yalnız http(s) və ya `/` ilə başlayan (öz
+// serverimiz) ünvanlar qəbul olunur, `javascript:` / `data:` və s. atılır.
+const absUrl = (u: unknown): string | null => {
+  if (typeof u !== 'string') return null;
+  const s = u.trim();
+  if (s.startsWith('/') && !s.startsWith('//') && !s.startsWith('/\\')) return `${API_BASE_URL}${s}`;
+  try {
+    const { protocol } = new URL(s);
+    return protocol === 'https:' || protocol === 'http:' ? s : null;
+  } catch {
+    return null;
+  }
+};
 
 const isAccepted = (o: DetailsOffer, op: DetailsOpportunity) =>
   o.id === op.accepted_offer_id || o.status === 'accepted' || o.status === 'completed';
@@ -269,11 +281,14 @@ export default function OrderDetailsModal({
                 <ImageIcon size={12} /> Şəkillər ({photos.length})
               </p>
               <div className="flex gap-2 overflow-x-auto pb-1">
-                {photos.map((u) => (
-                  <a key={u} href={absUrl(u)} target="_blank" rel="noreferrer" className="shrink-0">
-                    <img src={absUrl(u)} alt="" className="w-24 h-24 rounded-xl object-cover border border-border" />
-                  </a>
-                ))}
+                {photos.map((u) => {
+                  const url = absUrl(u);
+                  return url ? (
+                    <a key={u} href={url} target="_blank" rel="noopener noreferrer" className="shrink-0">
+                      <img src={url} alt="" className="w-24 h-24 rounded-xl object-cover border border-border" />
+                    </a>
+                  ) : null;
+                })}
               </div>
             </div>
           )}
