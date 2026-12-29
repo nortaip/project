@@ -5,10 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && vite build --ssr src/seo/prerender.tsx --outDir dist-ssr && node scripts/prerender-seo.mjs",
+    "build": "node scripts/check-secrets.mjs && vite build && node scripts/check-secrets.mjs dist && vite build --ssr src/seo/prerender.tsx --outDir dist-ssr && node scripts/prerender-seo.mjs",
     "build:full": "node scripts/generate-sitemap.mjs && npm run build",
     "sitemap:gen": "node scripts/generate-sitemap.mjs",
     "lint": "eslint .",
+    "check:secrets": "node scripts/check-secrets.mjs --tracked",
+    "prepare": "git config core.hooksPath .githooks 2>/dev/null || true",
     "preview": "vite preview"
   },
   "dependencies": {

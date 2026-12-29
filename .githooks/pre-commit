@@ -1,0 +1,4 @@
+#!/bin/sh
+# Commit-ə .env, açar faylı və ya kodda yazılmış sirr düşməsin.
+# Aktivləşdirmə (bir dəfə; npm install bunu özü edir): git config core.hooksPath .githooks
+exec node scripts/check-secrets.mjs --staged

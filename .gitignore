@@ -38,3 +38,6 @@ __pycache__/
 # Lokal Redis test dump-u / yüklənmiş fayllar
 backend/dump.rdb
 backend/storage/
+
+# Supabase CLI-nin lokal faylları (layihə ref-i, pooler ünvanı)
+supabase/.temp/
