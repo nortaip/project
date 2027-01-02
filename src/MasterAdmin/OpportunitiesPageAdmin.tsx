@@ -8,12 +8,24 @@ import {
   Loader2,
   ShieldCheck,
   MessageCircle,
+  History,
+  Hash,
+  CalendarRange,
+  X,
 } from 'lucide-react';
 import { message } from 'antd';
 import { supabase } from '../lib/supabase';
 import OrderDetailsModal from './OrderDetailsModal';
 import OrderStatusBadge from './OrderStatusBadge';
 import AdminOrderChat from './AdminOrderChat';
+import OpportunityTimelineModal, { OpportunityStepper } from './OpportunityTimeline';
+import {
+  buildSteps,
+  fmtDateTime,
+  localInputToIso,
+  normalizeOrderNumber,
+  orderNumber,
+} from './opportunityTimeline';
 
 interface Opportunity {
   id: string;
@@ -33,6 +45,7 @@ interface Opportunity {
   latitude?: number | string | null;
   longitude?: number | string | null;
   cancellation_reason?: string | null;
+  navigation_started_at?: string | null;
   work_started_at?: string | null;
   work_ended_at?: string | null;
   completed_at?: string | null;
@@ -50,6 +63,7 @@ interface Offer {
   quantity?: number | null;
   proposed_at?: string | null;
   payment_method?: string | null;
+  paid_at?: string | null;
 }
 
 interface Profile {
@@ -90,6 +104,36 @@ const OpportunitiesPageAdmin: React.FC = () => {
   const [chatWith, setChatWith] = useState<{ opportunityId: string; userId: string } | null>(null);
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [timelineFor, setTimelineFor] = useState<Opportunity | null>(null);
+  // Serverdə axtarış: sifariş nömrəsi və yaradılma tarixi aralığı (tarix + saat + dəqiqə)
+  const [numberInput, setNumberInput] = useState('');
+  const [fromInput, setFromInput] = useState('');
+  const [toInput, setToInput] = useState('');
+  const [applied, setApplied] = useState({ number: '', from: '', to: '' });
+  const hasServerFilter = Boolean(applied.number || applied.from || applied.to);
+
+  const applySearch = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const next = { number: normalizeOrderNumber(numberInput), from: fromInput, to: toInput };
+    if (next.from && next.to && next.from > next.to) {
+      message.error('Başlanğıc tarixi son tarixdən sonra ola bilməz');
+      return;
+    }
+    if (next.number && !/^[0-9a-f-]+$/.test(next.number)) {
+      message.error('Sifariş nömrəsi yalnız rəqəm və a–f hərflərindən ibarətdir (məs. 3648868E)');
+      return;
+    }
+    setApplied(next);
+    // Axtarılan sifariş status filtrinə görə gizlənməsin
+    if (next.number || next.from || next.to) setFilter('all');
+  };
+
+  const clearSearch = () => {
+    setNumberInput('');
+    setFromInput('');
+    setToInput('');
+    setApplied({ number: '', from: '', to: '' });
+  };
 
   const approveOrder = async (op: Opportunity) => {
     if (approvingId) return;
@@ -115,9 +159,13 @@ const OpportunitiesPageAdmin: React.FC = () => {
     const fetchAll = async () => {
       setLoading(true);
       setLoadError(null);
-      const { data: opps, error } = await supabase
-        .from('opportunities')
-        .select('*')
+      let query = supabase.from('opportunities').select('*');
+      if (applied.number) query = query.ilike('id', `${applied.number}%`);
+      const fromIso = localInputToIso(applied.from);
+      const toIso = localInputToIso(applied.to, true);
+      if (fromIso) query = query.gte('created_at', fromIso);
+      if (toIso) query = query.lte('created_at', toIso);
+      const { data: opps, error } = await query
         .order('created_at', { ascending: false })
         // Böyüyən cədvəldə limitsiz sorğu ağırlaşır — son 1000 sifariş kifayətdir
         .limit(1000);
@@ -136,7 +184,7 @@ const OpportunitiesPageAdmin: React.FC = () => {
           .from('opportunities_offers')
           .select(
             'id, opportunity_id, provider_id, offer_amount, status, created_at,' +
-              ' price_unit, unit_price, quantity, proposed_at, payment_method',
+              ' price_unit, unit_price, quantity, proposed_at, payment_method, paid_at',
           )
           .in('opportunity_id', oppIds);
         if (offErr) {
@@ -173,7 +221,7 @@ const OpportunitiesPageAdmin: React.FC = () => {
       setLoading(false);
     };
     void fetchAll();
-  }, []);
+  }, [applied]);
 
   const counts = useMemo(() => {
     let pending = 0;
@@ -286,6 +334,59 @@ const OpportunitiesPageAdmin: React.FC = () => {
             );
           })}
         </div>
+        <form
+          onSubmit={applySearch}
+          className="flex flex-wrap items-end gap-3 pt-3 border-t border-border"
+          aria-label="Sifariş axtarışı"
+        >
+          <label className="flex flex-col gap-1 text-xs font-bold text-ink-soft">
+            <span className="flex items-center gap-1"><Hash size={12} /> Sifariş nömrəsi</span>
+            <input
+              value={numberInput}
+              onChange={(e) => setNumberInput(e.target.value)}
+              placeholder="məs. 3648868E"
+              className="w-40 px-3 py-2 rounded-xl border border-border focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none text-sm font-mono uppercase placeholder:normal-case placeholder:font-sans"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-bold text-ink-soft">
+            <span className="flex items-center gap-1"><CalendarRange size={12} /> Tarixdən (saat:dəq)</span>
+            <input
+              type="datetime-local"
+              value={fromInput}
+              onChange={(e) => setFromInput(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-border focus:border-brand-500 outline-none text-sm"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-bold text-ink-soft">
+            <span className="flex items-center gap-1"><CalendarRange size={12} /> Tarixədək (saat:dəq)</span>
+            <input
+              type="datetime-local"
+              value={toInput}
+              onChange={(e) => setToInput(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-border focus:border-brand-500 outline-none text-sm"
+            />
+          </label>
+          <button
+            type="submit"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-600 text-white font-bold text-sm hover:bg-brand-700"
+          >
+            <Search size={14} /> Axtar
+          </button>
+          {(hasServerFilter || numberInput || fromInput || toInput) && (
+            <button
+              type="button"
+              onClick={clearSearch}
+              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-ink-soft font-bold text-sm hover:bg-surface-alt"
+            >
+              <X size={14} /> Təmizlə
+            </button>
+          )}
+          {hasServerFilter && !loading && (
+            <span className="text-xs text-muted self-center">
+              Tapıldı: <b className="text-ink">{opportunities.length}</b> sifariş (yaradılma vaxtına görə)
+            </span>
+          )}
+        </form>
       </div>
 
       {/* List */}
@@ -297,7 +398,11 @@ const OpportunitiesPageAdmin: React.FC = () => {
         <div className="bg-white border border-border rounded-2xl p-12 text-center text-muted flex flex-col items-center gap-3">
           <Inbox size={32} className="text-muted/60" />
           <p className="font-bold">Bu filtrə uyğun fürsət yoxdur</p>
-          <p className="text-xs">Status filtrini dəyişməyə cəhd edin.</p>
+          <p className="text-xs">
+            {hasServerFilter
+              ? 'Sifariş nömrəsini və ya tarix aralığını yoxlayın.'
+              : 'Status filtrini dəyişməyə cəhd edin.'}
+          </p>
         </div>
       ) : (
         <div className="space-y-4">
@@ -316,8 +421,12 @@ const OpportunitiesPageAdmin: React.FC = () => {
                 <div className="flex items-start justify-between gap-3 flex-wrap">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-mono text-xs font-bold text-muted bg-surface-alt px-2 py-0.5 rounded-md">
+                        #{orderNumber(op.id)}
+                      </span>
                       <h3 className="font-extrabold text-ink text-lg">{op.title}</h3>
                       {op.status && <OrderStatusBadge status={op.status} />}
+                      <span className="text-xs text-muted">{fmtDateTime(op.created_at)}</span>
                     </div>
                     <p className="text-sm text-ink-soft mt-1">
                       <b>Müştəri:</b>{' '}
@@ -370,12 +479,24 @@ const OpportunitiesPageAdmin: React.FC = () => {
                     )}
                     <button
                       type="button"
+                      onClick={() => setTimelineFor(op)}
+                      className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-violet-50 text-violet-700 font-bold text-sm hover:bg-violet-100 transition-colors"
+                      title="Hər mərhələ: nə vaxt və kim tərəfindən"
+                    >
+                      <History size={14} /> Tarixçə
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setDetailsOpportunity(op)}
                       className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-brand-50 text-brand-700 font-bold text-sm hover:bg-brand-100 transition-colors"
                     >
                       <Eye size={14} /> Detallar
                     </button>
                   </div>
+                </div>
+
+                <div className="mt-4">
+                  <OpportunityStepper steps={buildSteps(op, offers[op.id] ?? [])} />
                 </div>
 
                 <div className="mt-4 border-t border-border pt-4">
@@ -415,10 +536,7 @@ const OpportunitiesPageAdmin: React.FC = () => {
                               </p>
                             </div>
                             <span className="text-xs text-muted shrink-0">
-                              {new Date(offer.created_at).toLocaleDateString('az', {
-                                day: '2-digit',
-                                month: 'short',
-                              })}
+                              {fmtDateTime(offer.created_at)}
                             </span>
                             <button
                               type="button"
@@ -449,6 +567,16 @@ const OpportunitiesPageAdmin: React.FC = () => {
           profiles={profiles}
           onClose={() => setDetailsOpportunity(null)}
           onMessage={(userId) => setChatWith({ opportunityId: detailsOpportunity.id, userId })}
+        />
+      )}
+      {timelineFor && (
+        <OpportunityTimelineModal
+          opportunityId={timelineFor.id}
+          onClose={() => setTimelineFor(null)}
+          onOpenOrder={() => {
+            setDetailsOpportunity(timelineFor);
+            setTimelineFor(null);
+          }}
         />
       )}
       {chatWith && (

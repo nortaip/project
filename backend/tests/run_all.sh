@@ -68,6 +68,7 @@ run compat_admin_order_chat 12 python3 tests/compat_admin_order_chat.py
 run compat_cron_escrow_missing 12 python3 tests/compat_cron_escrow_missing.py
 run compat_auth_hardening 12 python3 tests/compat_auth_hardening.py
 run compat_security_guards 12 python3 tests/compat_security_guards.py
+run compat_opportunity_timeline 12 python3 tests/compat_opportunity_timeline.py
 run test_ssh_tunnel 12 python3 tests/test_ssh_tunnel.py
 REDIS_URL="redis://localhost:$REDIS_PORT/13" run test_migration 13 python3 tests/test_migration.py
 REDIS_URL="redis://localhost:$REDIS_PORT/13" run test_storage_migration 13 python3 tests/test_storage_migration.py

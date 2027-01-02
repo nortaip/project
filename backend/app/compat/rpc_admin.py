@@ -16,6 +16,7 @@ eyni formada cavab qaytarır; iş məntiqi isə mövcud Python portundadır
 """
 from __future__ import annotations
 
+import datetime as dt
 import functools
 import uuid
 from dataclasses import dataclass
@@ -389,3 +390,124 @@ async def admin_update_commission(a: AdminCtx, p_key, p_value):
     """returns void."""
     await svc.svc_update_commission(
         a.db, admin_id=a.admin.id, key=_text(p_key), value=_num(p_value))
+
+
+# ── Fürsətin tarixçəsi (admin) ────────────────────────────────────
+_STAFF_ROLES = ("admin", "master", "superadmin", "support")
+
+
+def _role_of(uid, prof_role: str | None, customer_id, provider_ids: set) -> str | None:
+    if uid is None:
+        return "system"
+    if uid == customer_id:
+        return "customer"
+    r = (prof_role or "").lower()
+    if r in _STAFF_ROLES:
+        return r
+    if uid in provider_ids:
+        return "provider"
+    return r or None
+
+
+@rpc("admin_opportunity_timeline", admin=True)
+@_db_admin
+async def admin_opportunity_timeline(a: AdminCtx, p_opportunity_id):
+    """Fürsətin bütün mərhələləri vaxt sırası ilə: yaradılma, təkliflər,
+    ödəniş, status keçidləri (kim, hansı rolla, səbəb), yola çıxma / iş
+    başlama / bitmə, admin təsdiqi, escrow köçürməsi, geri ödəniş.
+    returns {opportunity: {...}, events: [{at, kind, title, actor_*, ...}]}"""
+    opp_id = _uuid(p_opportunity_id)
+    opp = (await a.db.execute(text(
+        "select id, title, status, created_by, created_at, provider_id, accepted_offer_id,"
+        " navigation_started_at, work_started_at, work_ended_at, completed_at,"
+        " cancellation_reason, budget, location"
+        " from opportunities where id = :id"), {"id": opp_id})).mappings().first()
+    if opp is None:
+        raise ApiError(404, "P0002", "Sifariş tapılmadı")
+    offers = (await a.db.execute(text(
+        "select f.id, f.provider_id, f.offer_amount, f.status, f.created_at, f.paid_at,"
+        " f.payment_method, f.escrow_released_at, f.admin_approved_at, f.admin_approved_by"
+        " from opportunities_offers f"
+        " where f.opportunity_id = :id order by f.created_at"), {"id": opp_id})).mappings().all()
+    logs = (await a.db.execute(text(
+        "select old_status, new_status, actor_id, actor_role, reason, created_at"
+        " from opportunity_audit_log where opportunity_id = :id order by created_at"),
+        {"id": opp_id})).mappings().all()
+    refunds = (await a.db.execute(text(
+        "select t.amount, t.created_at, t.created_by, t.related_id from transactions t"
+        " where t.type = 'refund' and t.related_id = any(:ids)"),
+        {"ids": [str(f["id"]) for f in offers] or [""]})).mappings().all()
+
+    accepted_id = opp["accepted_offer_id"]
+    accepted = next((f for f in offers if f["id"] == accepted_id), None)
+    worker = opp["provider_id"] or (accepted["provider_id"] if accepted else None)
+    provider_ids = {f["provider_id"] for f in offers}
+    people = {opp["created_by"], worker, *provider_ids,
+              *(x["actor_id"] for x in logs), *(f["admin_approved_by"] for f in offers),
+              *(r["created_by"] for r in refunds)}
+    people.discard(None)
+    names: dict = {}
+    if people:
+        for row in (await a.db.execute(text(
+                "select id, name, role from profiles where id = any(:ids)"),
+                {"ids": list(people)})).mappings():
+            names[row["id"]] = (row["name"], row["role"])
+
+    events: list[dict] = []
+
+    def add(at, kind: str, title: str, actor=None, **extra) -> None:
+        if at is None:
+            return
+        if at.tzinfo is None:   # opportunities_offers.created_at saat qurşaqsızdır (UTC)
+            at = at.replace(tzinfo=dt.timezone.utc)
+        at = at.astimezone(dt.timezone.utc)
+        name, prole = names.get(actor, (None, None)) if actor else (None, None)
+        events.append({
+            "at": at.isoformat(), "kind": kind, "title": title,
+            "actor_id": str(actor) if actor else None, "actor_name": name,
+            "actor_role": extra.pop("actor_role", None)
+            or _role_of(actor, prole, opp["created_by"], provider_ids),
+            "old_status": None, "new_status": None, "amount": None, "note": None, **extra})
+
+    add(opp["created_at"], "created", "Sifariş yaradıldı", opp["created_by"])
+    for f in offers:
+        add(f["created_at"], "offer", "Təklif göndərildi", f["provider_id"],
+            amount=f["offer_amount"], new_status=f["status"])
+        if f["paid_at"]:
+            method = {"card": "kartla", "cash": "nağd (depozit)", "balance": "balansdan"}.get(
+                f["payment_method"] or "", f["payment_method"] or "")
+            add(f["paid_at"], "paid", "Təklif qəbul edildi və ödənildi", opp["created_by"],
+                amount=f["offer_amount"], note=f"Ödəniş {method}".strip())
+        add(f["admin_approved_at"], "admin_approved", "Admin işi təsdiqlədi",
+            f["admin_approved_by"])
+        add(f["escrow_released_at"], "escrow_released", "Pul ustanın balansına köçürüldü",
+            None, actor_role="system", amount=f["offer_amount"])
+    add(opp["navigation_started_at"], "navigation_started", "Usta yola çıxdı", worker)
+    add(opp["work_started_at"], "work_started", "İş başladı", worker)
+    add(opp["work_ended_at"], "work_ended", "Usta işi bitirdi", worker)
+    for x in logs:
+        add(x["created_at"], "status", "Status dəyişdi", x["actor_id"],
+            actor_role=x["actor_role"] if x["actor_id"] is None else None,
+            old_status=x["old_status"], new_status=x["new_status"], note=x["reason"])
+    for rf in refunds:
+        add(rf["created_at"], "refund", "Müştəriyə geri ödəniş", rf["created_by"],
+            amount=rf["amount"])
+
+    # Eyni an üçün məntiqi sıra: yaradılma → təklif → ödəniş → status → qalanlar
+    order = {"created": 0, "offer": 1, "paid": 2, "status": 3}
+    events.sort(key=lambda e: (e["at"], order.get(e["kind"], 4)))
+    c_name = names.get(opp["created_by"], (None, None))[0]
+    w_name = names.get(worker, (None, None))[0] if worker else None
+    return {
+        "opportunity": {
+            "id": str(opp["id"]), "number": str(opp["id"])[:8].upper(),
+            "title": opp["title"], "status": opp["status"],
+            "created_at": opp["created_at"].isoformat() if opp["created_at"] else None,
+            "customer_id": str(opp["created_by"]) if opp["created_by"] else None,
+            "customer_name": c_name,
+            "provider_id": str(worker) if worker else None, "provider_name": w_name,
+            "budget": opp["budget"], "location": opp["location"],
+            "cancellation_reason": opp["cancellation_reason"],
+        },
+        "events": events,
+    }
